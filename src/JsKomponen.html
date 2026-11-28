@@ -1,0 +1,360 @@
+<script>
+/* =========================================================
+ * SIMBA BK — komponen UI yang dipakai ulang.
+ * ========================================================= */
+
+function kepalaHal(judul, deskripsi, aksi) {
+  return `<div class="kepala-hal"><div class="judul"><h1>${e(judul)}</h1>${deskripsi ? `<p>${e(deskripsi)}</p>` : ''}</div>
+    ${aksi ? `<div class="aksi-baris">${aksi}</div>` : ''}</div>`;
+}
+
+/** Warna ikon judul kartu menurut makna ikonnya. */
+const WARNA_IKON = { trend: 'w-biru', chart: 'w-nila', check: 'w-teal', calendar: 'w-cyan', clock: 'w-safir', alert: 'w-merah',
+  book: 'w-navy', send: 'w-langit', users: 'w-cyan', user: 'w-biru', shield: 'w-slate', info: 'w-biru', lock: 'w-nila',
+  file: 'w-safir', sliders: 'w-slate', list: 'w-slate', database: 'w-teal', home: 'w-biru', grid: 'w-safir' };
+
+function kartu(judul, isi, opsi) {
+  opsi = opsi || {};
+  return `<section class="kartu ${opsi.kaca ? 'kaca' : ''} ${opsi.kelas || ''}">
+    ${judul ? `<div class="kartu-kepala"><h2>${opsi.ikon ? `<span class="ikon-judul ${WARNA_IKON[opsi.ikon] || 'w-biru'}">${ik(opsi.ikon, 'kecil')}</span>` : ''}${e(judul)}</h2>${opsi.aksi || ''}</div>` : ''}
+    <div class="${opsi.tanpaPadding ? '' : 'kartu-isi'}">${isi}</div></section>`;
+}
+
+/** StatCard kaca: label, angka besar, ikon dalam latar bulat lembut. */
+function statCard(label, nilai, ikon, warna, catatan, catatanBahaya) {
+  return `<div class="stat"><div class="atas"><span class="label">${e(label)}</span><div class="ik ${warna || ''}">${ik(ikon)}</div></div>
+    <div class="nilai">${e(nilai)}</div>
+    ${catatan ? `<div class="catatan ${catatanBahaya ? 'bahaya' : ''}">${e(catatan)}</div>` : ''}</div>`;
+}
+
+function kosong(pesan, ikon) {
+  return `<div class="kosong">${ik(ikon || 'info')}<div>${e(pesan)}</div></div>`;
+}
+
+/**
+ * Tabel responsif: di ponsel tiap baris menjadi kartu (data-label).
+ * kolom: [{label, isi: row => html, utama?, kelas?}]
+ */
+function tabel(kolom, baris, opsi) {
+  opsi = opsi || {};
+  if (!baris.length) return kosong(opsi.kosong || 'Belum ada data.', opsi.ikonKosong);
+  return `<div class="tabel-bungkus"><table class="tabel responsif">
+    <thead><tr>${kolom.map(k => `<th>${e(k.label)}</th>`).join('')}</tr></thead>
+    <tbody>${baris.map((r, i) => `<tr ${opsi.klik ? `class="klik" data-i="${i}"` : ''}>${kolom.map(k =>
+      `<td data-label="${e(k.label)}" class="${k.utama ? 'utama-sel' : ''} ${k.kelas || ''}">${k.isi(r)}</td>`).join('')}</tr>`).join('')}
+    </tbody></table></div>`;
+}
+
+/** Pasang klik baris tabel → callback(baris). Klik tombol di dalam baris tidak memicu. */
+function pasangKlikBaris(el, baris, cb) {
+  $$('tr.klik', el).forEach(tr => tr.addEventListener('click', ev => {
+    if (ev.target.closest('button, a, input, select')) return;
+    cb(baris[Number(tr.getAttribute('data-i'))]);
+  }));
+}
+
+function paginasi(total, hal, per) {
+  const jml = Math.max(1, Math.ceil(total / per));
+  if (total <= per) return total ? `<div class="halaman-nav"><span>${total} data</span></div>` : '';
+  return `<div class="halaman-nav"><span>${(hal - 1) * per + 1}–${Math.min(total, hal * per)} dari ${total}</span>
+    <div class="aksi-baris"><button class="tombol sekunder kecil" data-hal="${hal - 1}" ${hal <= 1 ? 'disabled' : ''}>${ik('kiri', 'kecil')} Sebelumnya</button>
+    <button class="tombol sekunder kecil" data-hal="${hal + 1}" ${hal >= jml ? 'disabled' : ''}>Berikutnya ${ik('kanan', 'kecil')}</button></div></div>`;
+}
+
+/* ---------- AuroraBackground: pita fluida SVG ---------- */
+function pitaAurora(p) {
+  return `<svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="${p}-a" x1="0" y1="0" x2="1" y2=".6">
+        <stop offset="0" stop-color="#75C9F4" stop-opacity="0"/><stop offset=".3" stop-color="#75C9F4" stop-opacity=".55"/>
+        <stop offset=".65" stop-color="#367FEA" stop-opacity=".42"/><stop offset="1" stop-color="#A8DCFA" stop-opacity=".35"/></linearGradient>
+      <linearGradient id="${p}-b" x1="0" y1="1" x2="1" y2="0">
+        <stop offset="0" stop-color="#DCEEFF" stop-opacity="0"/><stop offset=".35" stop-color="#DCEEFF" stop-opacity=".85"/>
+        <stop offset=".7" stop-color="#A8DCFA" stop-opacity=".6"/><stop offset="1" stop-color="#75C9F4" stop-opacity=".45"/></linearGradient>
+      <linearGradient id="${p}-c" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#A8DCFA" stop-opacity=".5"/><stop offset=".6" stop-color="#367FEA" stop-opacity=".28"/>
+        <stop offset="1" stop-color="#75C9F4" stop-opacity="0"/></linearGradient>
+      <linearGradient id="${p}-kilau" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <filter id="${p}-kabut" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="40"/></filter>
+      <filter id="${p}-lembut"><feGaussianBlur stdDeviation="1.4"/></filter>
+    </defs>
+    <g class="cahaya" filter="url(#${p}-kabut)">
+      <circle cx="980" cy="140" r="190" fill="#75C9F4" opacity=".42"/>
+      <circle cx="220" cy="660" r="210" fill="#DCEEFF" opacity=".9"/>
+      <circle cx="720" cy="560" r="150" fill="#A8DCFA" opacity=".4"/>
+      <circle cx="160" cy="120" r="150" fill="#FFFFFF" opacity=".8"/>
+    </g>
+    <g class="pita-b" filter="url(#${p}-lembut)">
+      <path d="M300 900 C420 700 640 640 820 700 S1120 820 1300 620 L1300 770 C1120 920 900 870 800 830 S480 830 380 970 Z" fill="url(#${p}-b)"/>
+      <path d="M300 900 C420 700 640 640 820 700 S1120 820 1300 620" fill="none" stroke="url(#${p}-kilau)" stroke-width="2.5"/>
+    </g>
+    <g class="pita-a" filter="url(#${p}-lembut)">
+      <path d="M-60 520 C200 380 380 300 600 360 S980 520 1260 250 L1260 390 C1000 610 760 530 600 475 S220 475 -60 650 Z" fill="url(#${p}-a)"/>
+      <path d="M-60 565 C220 435 400 365 610 415 S990 565 1260 320 L1260 352 C1000 585 770 505 605 450 S230 460 -60 606 Z" fill="#fff" opacity=".32"/>
+      <path d="M-60 520 C200 380 380 300 600 360 S980 520 1260 250" fill="none" stroke="url(#${p}-kilau)" stroke-width="3"/>
+    </g>
+    <g class="pita-b">
+      <path d="M480 -60 C620 120 820 180 1000 120 S1200 20 1300 80 L1300 210 C1180 160 1080 270 960 280 S640 250 430 -40 Z" fill="url(#${p}-c)"/>
+    </g>
+  </svg>`;
+}
+
+/**
+ * Ilustrasi guru BK & siswa (gaya datar ramah, mengikuti ilustrasi keluarga di proyek Web Assurance):
+ * guru BK berhijab melambai sambil merangkul bahu siswa; siswa SMK berseragam putih-abu melambai sambil membawa buku.
+ * Kartu pelengkap: hati (empati), balon bicara (konseling), bintang (perkembangan siswa).
+ */
+function ilustrasiBK() {
+  return `<svg viewBox="28 46 474 454" role="img" aria-label="Ilustrasi guru BK merangkul siswa sambil melambaikan tangan">
+    <g class="gs-latar">
+      <circle cx="260" cy="272" r="214" fill="#e8f1ff"/>
+      <circle cx="260" cy="300" r="150" fill="#dbe8fd"/>
+    </g>
+
+    <!-- Kartu: hati (empati) -->
+    <g class="gs-hati">
+      <rect x="44" y="248" width="76" height="76" rx="22" fill="#0a1a2f" fill-opacity="0.06"/>
+      <rect x="40" y="240" width="76" height="76" rx="22" fill="#ffffff"/>
+      <path d="M78 296C58 283 58 266 67 264C72 263 76 266 78 269C80 266 84 263 89 264C98 266 98 283 78 296Z" fill="#e0457b"/>
+    </g>
+    <!-- Kartu: balon bicara (konseling) -->
+    <g class="gs-balon">
+      <rect x="404" y="140" width="96" height="92" rx="26" fill="#0a1a2f" fill-opacity="0.06"/>
+      <rect x="400" y="132" width="96" height="92" rx="26" fill="#ffffff"/>
+      <rect x="420" y="154" width="56" height="40" rx="14" fill="#2f62d8"/>
+      <path d="M432 192L426 208L446 193Z" fill="#2f62d8"/>
+      <circle cx="436" cy="174" r="4.2" fill="#ffffff"/>
+      <circle cx="448" cy="174" r="4.2" fill="#ffffff"/>
+      <circle cx="460" cy="174" r="4.2" fill="#ffffff"/>
+    </g>
+    <!-- Kartu: bintang (perkembangan siswa) -->
+    <g class="gs-bintang">
+      <rect x="420" y="312" width="72" height="72" rx="20" fill="#0a1a2f" fill-opacity="0.06"/>
+      <rect x="416" y="304" width="72" height="72" rx="20" fill="#ffffff"/>
+      <path d="M452 320L459.6 335.4L476.6 337.9L464.3 349.9L467.2 366.8L452 358.8L436.8 366.8L439.7 349.9L427.4 337.9L444.4 335.4Z" fill="#f2a53a"/>
+    </g>
+
+    <ellipse cx="262" cy="452" rx="165" ry="13" fill="#0a1a2f" fill-opacity="0.08"/>
+
+    <!-- Guru BK: hijab, blazer biru, rok panjang -->
+    <path d="M176 300L166 438H244L234 300Z" fill="#1c2f5e"/>
+    <ellipse cx="186" cy="444" rx="13" ry="6" fill="#0a1a2f"/>
+    <ellipse cx="222" cy="444" rx="13" ry="6" fill="#0a1a2f"/>
+    <path d="M181 214Q170 214 168 226L162 312H246L240 226Q238 214 227 214Z" fill="#2f62d8"/>
+    <path d="M196 214L204 240L212 214Z" fill="#ffffff"/>
+    <g class="gs-lambai-guru">
+      <line x1="172" y1="228" x2="140" y2="172" stroke="#2f62d8" stroke-width="16" stroke-linecap="round"/>
+      <circle cx="137" cy="166" r="8.8" fill="#f2c4a0"/>
+    </g>
+    <path d="M172 168Q168 220 204 228Q240 220 236 168Z" fill="#8467db"/>
+    <circle cx="204" cy="166" r="30" fill="#8467db"/>
+    <circle cx="204" cy="172" r="20.5" fill="#f2c4a0"/>
+    <path d="M183.5 166Q204 146 224.5 166" fill="none" stroke="#8467db" stroke-width="6"/>
+    <circle cx="197" cy="173" r="2.2" fill="#2a2438"/>
+    <circle cx="211" cy="173" r="2.2" fill="#2a2438"/>
+    <path d="M197 181Q204 186.5 211 181" fill="none" stroke="#7a3e2b" stroke-width="2.4" stroke-linecap="round"/>
+
+    <!-- Siswa SMK: kemeja putih, celana abu-abu, membawa buku -->
+    <g class="gs-siswa">
+      <line x1="309" y1="362" x2="307" y2="442" stroke="#5b6475" stroke-width="18" stroke-linecap="round"/>
+      <line x1="333" y1="362" x2="335" y2="442" stroke="#5b6475" stroke-width="18" stroke-linecap="round"/>
+      <ellipse cx="305" cy="446" rx="12" ry="5.5" fill="#0a1a2f"/>
+      <ellipse cx="337" cy="446" rx="12" ry="5.5" fill="#0a1a2f"/>
+      <path d="M306 254Q296 254 294 264L290 368H352L348 264Q346 254 336 254Z" fill="#ffffff"/>
+      <rect x="290" y="360" width="62" height="7" rx="3" fill="#1c2f5e"/>
+      <path d="M312 254L321 268L330 254Z" fill="#dbe3ee"/>
+      <rect x="331" y="282" width="11" height="8" rx="2" fill="#2f62d8"/>
+      <rect x="315" y="234" width="12" height="22" rx="4" fill="#d99b74"/>
+      <g class="gs-lambai-siswa">
+        <line x1="346" y1="264" x2="358" y2="242" stroke="#ffffff" stroke-width="15" stroke-linecap="round"/>
+        <line x1="358" y1="242" x2="372" y2="208" stroke="#d99b74" stroke-width="10.5" stroke-linecap="round"/>
+        <circle cx="374" cy="203" r="8" fill="#d99b74"/>
+      </g>
+      <line x1="296" y1="264" x2="290" y2="290" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+      <line x1="290" y1="290" x2="288" y2="316" stroke="#d99b74" stroke-width="10" stroke-linecap="round"/>
+      <rect x="268" y="296" width="28" height="36" rx="4" fill="#f2a53a" transform="rotate(-8 282 314)"/>
+      <rect x="272" y="300" width="4" height="28" rx="1.5" fill="#d98a1f" transform="rotate(-8 282 314)"/>
+      <circle cx="289" cy="320" r="7.5" fill="#d99b74"/>
+      <circle cx="321" cy="207" r="25" fill="#2a2438"/>
+      <path d="M296 204Q300 180 321 180Q342 180 346 204Q334 192 321 194Q306 194 296 204Z" fill="#2a2438"/>
+      <circle cx="321" cy="214" r="21" fill="#d99b74"/>
+      <path d="M300 206Q306 190 324 192Q338 194 342 206Q330 198 318 200Q306 201 300 206Z" fill="#2a2438"/>
+      <circle cx="314" cy="215" r="2.1" fill="#2a2438"/>
+      <circle cx="328" cy="215" r="2.1" fill="#2a2438"/>
+      <path d="M314 223Q321 228.5 328 223" fill="none" stroke="#7a3e2b" stroke-width="2.3" stroke-linecap="round"/>
+    </g>
+
+    <!-- Lengan guru merangkul bahu siswa (di depan tubuh siswa) -->
+    <line x1="236" y1="228" x2="294" y2="258" stroke="#2f62d8" stroke-width="15" stroke-linecap="round"/>
+    <circle cx="298" cy="259" r="8.5" fill="#f2c4a0"/>
+  </svg>`;
+}
+
+/** Bagian sambutan dengan pita aurora di belakangnya dan ilustrasi BK di kanan. */
+function heroSambutan(o) {
+  return `<section class="hero">
+    <div class="pita-hero">${pitaAurora('hero')}</div>
+    <div class="isi-hero">
+      <span class="peran">${ik('sparkle', 'kecil')} ${e(o.peran)}</span>
+      <h1>${e(o.sapa)}</h1>
+      <p>${e(o.deskripsi)}</p>
+      <div class="info-baris">${o.info.map(i => `<span>${ik(i[0], 'kecil')} ${e(i[1])}</span>`).join('')}</div>
+      ${o.notif ? `<div class="hero-notif" aria-label="Notifikasi konseling">${o.notif.length ? o.notif.map((n, i) =>
+        `<button type="button" class="${n.penting ? 'penting' : ''}" data-hero-notif="${i}"><span class="ik">${ik(n.ikon, 'kecil')}</span>${e(n.teks)}</button>`).join('')
+        : `<button type="button" class="tenang"><span class="ik">${ik('check', 'kecil')}</span>Tidak ada yang mendesak</button>`}</div>` : ''}
+      ${o.aksi ? `<div class="aksi-baris">${o.aksi}</div>` : ''}
+    </div>
+    <div class="ilustrasi-bk">${ilustrasiBK()}</div></section>`;
+}
+
+/* ---------- ChartCard: grafik (satu seri = satu warna, label langsung, tooltip saat hover) ---------- */
+function skalaAtas(maks) {
+  return Math.max(1, Math.ceil(maks / 4)) * 4;
+}
+
+/** Grafik garis tren: garis 2px, area lembut, titik & tooltip per kolom (tanpa pustaka). */
+function grafikGaris(data, satuan) {
+  const n = data.length;
+  const maks = Math.max(...data.map(d => d.nilai));
+  const atas = skalaAtas(Math.max(1, maks));
+  const x = i => ((i + .5) / n) * 100;
+  const y = v => 100 - (v / atas) * 82;
+  const titik = data.map((d, i) => [x(i), y(d.nilai)]);
+  const garis = titik.map((t, i) => (i ? 'L' : 'M') + t[0].toFixed(2) + ' ' + t[1].toFixed(2)).join(' ');
+  const area = garis + ` L${x(n - 1).toFixed(2)} 100 L${x(0).toFixed(2)} 100 Z`;
+  const id = 'gg' + Math.random().toString(36).slice(2, 8);
+  return `<div class="garis-grafik" role="img" aria-label="${e(data.map(d => d.label + ': ' + d.nilai + ' ' + (satuan || '')).join(', '))}">
+    <div class="plot">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2563EB" stop-opacity=".22"/><stop offset="1" stop-color="#67D5E8" stop-opacity="0"/></linearGradient></defs>
+        ${[1, 2, 3].map(k => `<line class="kisi" x1="0" x2="100" y1="${100 - k * 20.5}" y2="${100 - k * 20.5}" vector-effect="non-scaling-stroke"/>`).join('')}
+        <line class="alas" x1="0" x2="100" y1="100" y2="100" vector-effect="non-scaling-stroke"/>
+        <path d="${area}" fill="url(#${id})"/>
+        <path class="garis" d="${garis}" vector-effect="non-scaling-stroke"/>
+      </svg>
+      ${data.map((d, i) => `<div class="kolom-g" style="left:${(i / n) * 100}%;width:${100 / n}%">
+        <span class="titik-g" style="top:${titik[i][1]}%"></span>
+        ${i === n - 1 || d.nilai === maks ? `<span class="nilai-g" style="top:${titik[i][1]}%">${e(d.nilai)}</span>` : ''}
+        <span class="tip" style="top:calc(${titik[i][1]}% - 46px)">${e(d.label)}: ${e(d.nilai)} ${e(satuan || '')}</span></div>`).join('')}
+    </div>
+    <div class="label-x">${data.map(d => `<span>${e(d.label)}</span>`).join('')}</div>
+  </div>`;
+}
+
+const WARNA_SERI = ['var(--seri-1)', 'var(--seri-2)', 'var(--seri-3)', 'var(--seri-4)'];
+
+/** Grafik donat dengan legenda bernilai (identitas tidak hanya lewat warna). */
+function grafikDonat(data, pusatLabel) {
+  const total = data.reduce((a, d) => a + d.nilai, 0);
+  const r = 46, k = 2 * Math.PI * r;
+  const celah = data.filter(d => d.nilai).length > 1 ? 1.6 : 0;
+  let jalan = 0;
+  const seg = data.map((d, i) => {
+    if (!d.nilai) return '';
+    const p = (d.nilai / total) * k;
+    const pj = Math.max(p - celah, .5);
+    const s = `<circle class="seg" cx="60" cy="60" r="${r}" fill="none" stroke="${WARNA_SERI[i % 4]}" stroke-width="16"
+      stroke-dasharray="${pj.toFixed(2)} ${(k - pj).toFixed(2)}" stroke-dashoffset="${(-jalan).toFixed(2)}"
+      transform="rotate(-90 60 60)"><title>${e(d.label)}: ${d.nilai}</title></circle>`;
+    jalan += p;
+    return s;
+  }).join('');
+  return `<div class="donat"><svg viewBox="0 0 120 120" role="img" aria-label="${e(data.map(d => d.label + ' ' + d.nilai).join(', '))}">
+      <circle cx="60" cy="60" r="${r}" fill="none" stroke="rgba(226,232,242,.8)" stroke-width="16"/>${seg}
+      <text class="pusat-nilai" x="60" y="62" text-anchor="middle">${total}</text>
+      <text class="pusat-label" x="60" y="78" text-anchor="middle">${e(pusatLabel || 'total')}</text></svg>
+    <ul class="legenda">${data.map((d, i) => `<li><span class="kotak" style="background:${WARNA_SERI[i % 4]}"></span><span>${e(d.label)}</span>
+      <span class="nilai-l">${d.nilai}<small>${total ? Math.round(d.nilai / total * 100) : 0}%</small></span></li>`).join('')}</ul></div>`;
+}
+
+/** Progres tindak lanjut: batang status + rincian berikon (warna status selalu disertai ikon & label). */
+function progresTL(s) {
+  const aktif = s.belum + s.proses + s.selesai;
+  const pct = aktif ? Math.round(s.selesai / aktif * 100) : 0;
+  const lebar = v => (aktif ? (v / aktif) * 100 : 0);
+  return `<div class="progres-kepala"><div><b>${pct}%</b> <span class="teks-sek kecil">selesai</span></div>
+      <span class="kecil teks-sek">${aktif} tindak lanjut</span></div>
+    <div class="progres" role="img" aria-label="Selesai ${s.selesai}, dalam proses ${s.proses}, belum dimulai ${s.belum}">
+      ${s.selesai ? `<span style="width:${lebar(s.selesai)}%;background:var(--success)"></span>` : ''}
+      ${s.proses ? `<span style="width:${lebar(s.proses)}%;background:var(--primary)"></span>` : ''}
+      ${s.belum ? `<span style="width:${lebar(s.belum)}%;background:var(--warning)"></span>` : ''}</div>
+    <div class="status-daftar">
+      <div><span style="color:var(--success)">${ik('check')}</span><span><b>${s.selesai}</b><span>Selesai</span></span></div>
+      <div><span style="color:var(--primary)">${ik('clock')}</span><span><b>${s.proses}</b><span>Dalam proses</span></span></div>
+      <div><span style="color:#B07A1C">${ik('info')}</span><span><b>${s.belum}</b><span>Belum dimulai</span></span></div>
+      <div><span style="color:var(--danger)">${ik('alert')}</span><span><b>${s.terlambat}</b><span>Terlambat</span></span></div>
+    </div>`;
+}
+
+/** ActivityTimeline. */
+function linimasaAktivitas(item) {
+  if (!item.length) return kosong('Belum ada aktivitas.', 'clock');
+  const ikon = { sesi: 'chat', jurnal: 'book', rujukan: 'send' };
+  return `<div class="lini-aktivitas">${item.map(a => `<div class="butir"><span class="tanda ${e(a.jenis)}">${ik(ikon[a.jenis] || 'info', 'kecil')}</span>
+    <div class="isi"><b>${e(a.judul)}</b><span>${e(a.ket)} · ${e(waktuLog(a.waktu))}</span></div></div>`).join('')}</div>`;
+}
+
+function grafikMendatar(data, satuan) {
+  const maks = Math.max(1, ...data.map(d => d.nilai));
+  return data.map(d => `<div class="bar-baris"><span>${e(d.label)}</span>
+    <div class="jalur"><div class="isi-bar" style="width:${(d.nilai / maks) * 100}%"></div></div>
+    <span class="angka">${e(d.nilai)}</span><span class="tip">${e(d.label)}: ${e(d.nilai)} ${e(satuan || '')}</span></div>`).join('');
+}
+
+/* ---------- Field formulir ---------- */
+function fld(label, input, opsi) {
+  opsi = opsi || {};
+  return `<div class="bidang ${opsi.penuh ? 'penuh' : ''}"><label ${opsi.untuk ? `for="${opsi.untuk}"` : ''}>${e(label)}${opsi.wajib ? ' <span class="wajib">*</span>' : ''}</label>
+    ${input}${opsi.bantuan ? `<div class="bantuan">${e(opsi.bantuan)}</div>` : ''}</div>`;
+}
+function inp(name, value, opsi) {
+  opsi = opsi || {};
+  return `<input class="input" id="f-${name}" name="${name}" type="${opsi.type || 'text'}" value="${e(value)}"
+    ${opsi.wajib ? 'required' : ''} ${opsi.maks ? `maxlength="${opsi.maks}"` : ''} ${opsi.attr || ''}
+    ${opsi.placeholder ? `placeholder="${e(opsi.placeholder)}"` : ''}>`;
+}
+function txa(name, value, opsi) {
+  opsi = opsi || {};
+  return `<textarea class="input" id="f-${name}" name="${name}" rows="${opsi.baris || 3}" ${opsi.wajib ? 'required' : ''}
+    maxlength="${opsi.maks || 5000}" ${opsi.placeholder ? `placeholder="${e(opsi.placeholder)}"` : ''}>${e(value)}</textarea>`;
+}
+/** opsi: [[nilai, label]] */
+function sel(name, pilihan, value, opsi) {
+  opsi = opsi || {};
+  return `<select class="input" id="f-${name}" name="${name}" ${opsi.wajib ? 'required' : ''} ${opsi.attr || ''}>
+    ${opsi.kosong !== undefined ? `<option value="">${e(opsi.kosong)}</option>` : ''}
+    ${pilihan.map(p => `<option value="${e(p[0])}" ${String(p[0]) === String(value) ? 'selected' : ''}>${e(p[1])}</option>`).join('')}
+  </select>`;
+}
+function opsiLabel(jenis, daftar) { return daftar.map(v => [v, lbl(jenis, v)]); }
+function opsiKelas() { return S.ref.kelas.map(k => [k.id, k.nama]); }
+function opsiStaf(peran) { return S.ref.staf.filter(u => !peran || peran.indexOf(u.peran) >= 0).map(u => [u.id, u.nama + ' (' + lbl('peran', u.peran) + ')']); }
+
+/** Validasi bawaan browser sebelum kirim; server tetap memvalidasi ulang. */
+function formValid(form) {
+  if (form.checkValidity()) return true;
+  form.reportValidity();
+  return false;
+}
+
+/** Daftar siswa yang boleh dilihat (cache per sesi halaman). */
+async function siswaSaya(segarkan) {
+  if (!S.siswaCache || segarkan) S.siswaCache = await api('siswa.daftar');
+  return S.siswaCache;
+}
+function opsiSiswa(daftar) {
+  return daftar.filter(s => s.status === 'aktif').map(s => [s.id, `${s.nama} — ${s.kelas || '-'} (${s.nis})`]);
+}
+
+/** Pencarian cepat untuk select panjang. */
+function pasangCariSelect(inputCari, select) {
+  const semua = $$('option', select).map(o => ({ v: o.value, t: o.textContent }));
+  inputCari.addEventListener('input', () => {
+    const q = inputCari.value.toLowerCase();
+    const nilai = select.value;
+    select.innerHTML = semua.filter(o => !o.v || o.t.toLowerCase().includes(q))
+      .map(o => `<option value="${e(o.v)}" ${o.v === nilai ? 'selected' : ''}>${e(o.t)}</option>`).join('');
+  });
+}
+</script>
