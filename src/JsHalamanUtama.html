@@ -36,48 +36,58 @@ HALAMAN.dashboard = async el => {
   const ringkasHari = d.kosong ? 'Data sekolah masih kosong. Muat data contoh untuk mencoba semua menu, atau isi data sekolah Anda sendiri.'
     : `Hari ini ada ${s.jadwalHariIni} jadwal konseling, ${s.tlTertunda} tindak lanjut tertunda, dan ${s.kasusAktif} kasus aktif.`;
 
+  const pctTL = s.tlTotal ? Math.round(s.tlSelesai / s.tlTotal * 100) : 0;
   el.innerHTML = heroSambutan({ peran: 'Guru BK', sapa: `${salamWaktu()}, ${namaGuruBK().split(/[ ,]/)[0]}`, info, notif: d.kosong ? null : notif, deskripsi: ringkasHari, aksi }) +
   (d.adaContoh ? `<div class="pemberitahuan kuning">${ik('info')}<div>Data contoh sedang aktif dan ditandai <b>contoh</b>.
     Hapus sekaligus lewat <a onclick="navigasi('sekolah',{tab:'contoh'})">Data Sekolah › Data contoh</a> sebelum memakai data asli.</div></div>` : '') +
   `<div class="stat-grid">
-    ${statCard('Siswa terdaftar', s.siswa, 'users', '', s.perlu + ' perlu pendampingan', s.perlu > 0)}
-    ${statCard('Sesi konseling bulan ini', s.sesiBulanIni, 'chat', '', s.layananBulanIni + ' layanan BK bulan ini')}
-    ${statCard('Tindak lanjut tertunda', s.tlTertunda, 'check', '', s.tlTerlambat ? s.tlTerlambat + ' melewati tenggat' : 'Tidak ada yang terlambat', s.tlTerlambat > 0)}
-    ${statCard('Kasus aktif', s.kasusAktif, 'folder', '', s.kasusBerat ? s.kasusBerat + ' tingkat berat' : 'Tidak ada kasus berat', s.kasusBerat > 0)}
-    ${statCard('Jurnal bulan ini', s.jurnalBulanIni, 'book', '', fmtDurasi(s.menitJurnal) + ' kegiatan')}
+    ${statCard('Siswa terdaftar', s.siswa, 'users', '', s.perlu ? s.perlu + ' perlu pendampingan' : 'Tidak ada yang perlu pendampingan', s.perlu > 0,
+      { varian: 'navy', persen: s.siswa ? Math.round((s.siswa - s.perlu) / s.siswa * 100) : 0 })}
+    ${statCard('Sesi konseling', s.sesiBulanIni, 'chat', '', 'bulan ini · ' + s.layananBulanIni + ' layanan BK', false,
+      { varian: 'biru', tren: g.trenKonseling.map(v => v.jumlah) })}
+    ${statCard('Tindak lanjut', s.tlTertunda, 'check', '', s.tlTerlambat ? 'tertunda · ' + s.tlTerlambat + ' lewat tenggat' : 'tertunda · ' + pctTL + '% selesai', s.tlTerlambat > 0,
+      { varian: 'kuning', persen: pctTL })}
+    ${statCard('Kasus baru', s.kasusBaru, 'folder', '', s.kasusBaruBulanIni + ' masuk bulan ini · ' + s.kasusAktif + ' aktif', false,
+      { varian: 'cyan', tren: g.trenKasus.map(v => v.jumlah) })}
+    ${statCard('Jurnal kegiatan', s.jurnalBulanIni, 'book', '', 'bulan ini · ' + fmtDurasi(s.menitJurnal), false,
+      { varian: 'teal', tren: g.trenJurnal.map(v => v.jumlah) })}
   </div>
-  ${kartu('Pintasan kerja harian', `<div class="pintasan-grid">${PINTASAN_HARIAN.map((p, i) =>
+  ${kartu('Pintasan kerja harian', `<div class="strip-pintasan">${PINTASAN_HARIAN.map((p, i) =>
     `<button class="pintasan-item" data-pintas="${i}"><span class="ik">${ik(p[1])}</span><span>${e(p[2])}</span></button>`).join('')}</div>`, { ikon: 'sparkle' })}
-  <div class="grid-2 jarak">
+  <div class="grid-dasbor jarak">
     ${kartu('Tren sesi konseling', grafikGaris(g.trenKonseling.map(v => ({ label: v.label, nilai: v.jumlah })), 'sesi'),
-      { ikon: 'trend', aksi: '<span class="kecil teks-sek">6 bulan terakhir</span>' })}
+      { ikon: 'trend', kelas: 'tinggi-penuh', aksi: '<span class="kecil teks-sek">6 bulan terakhir</span>' })}
+    ${kartu('Jadwal mendatang', d.jadwal.length ? d.jadwal.map(itemJadwal).join('') : kosong('Belum ada jadwal mendatang.', 'calendar'),
+      { ikon: 'calendar', kelas: 'jadwal-lini', aksi: `<a onclick="navigasi('jadwal')">Kalender</a>` })}
+  </div>
+  <div class="grid-analitik jarak">
     ${kartu('Kategori layanan', grafikDonat(g.sebaranBidang.map(b => ({ label: lbl('bidang', b.bidang), nilai: b.jumlah })), 'layanan'),
-      { ikon: 'chart', aksi: '<span class="kecil teks-sek">kasus & layanan, 6 bulan</span>' })}
+      { ikon: 'chart', aksi: '<span class="kecil teks-sek">6 bulan</span>' })}
     ${kartu('Kebutuhan siswa per bidang', g.responden ? grafikMendatar(g.kebutuhan.map(b => ({ label: lbl('bidang', b.bidang), nilai: b.rata })), '%') +
         `<p class="kecil teks-sek" style="margin:12px 0 0">Rata-rata skor kebutuhan dari ${g.responden} hasil asesmen (0–100). Informasi bimbingan, bukan diagnosis.</p>`
       : kosong('Belum ada hasil asesmen.', 'clipboard'), { ikon: 'clipboard', aksi: `<a onclick="navigasi('asesmen')">Analisis</a>` })}
-    ${kartu('Status tindak lanjut & kasus', progresTL(g.tindakLanjut) + `<div class="sub-judul">Penyelesaian kasus</div>` + rasioKasus(g.kasus),
+    ${kartu('Penyelesaian', `<div class="cincin-wadah">${cincin(pctTL, 'TL selesai')}${statusTL(g.tindakLanjut)}</div>
+      <div class="sub-judul">Penyelesaian kasus</div>${rasioKasus(g.kasus)}`,
       { ikon: 'check', aksi: `<a onclick="navigasi('tindaklanjut')">Kelola</a>` })}
   </div>
-  <div class="grid-2 jarak">
-    ${kartu('Konseling terbaru', d.konselingTerbaru.length ? d.konselingTerbaru.map(x => `<div class="daftar-item"><div class="isi">
+  <div class="grid-dasbor jarak">
+    ${kartu('Aktivitas terbaru', `<div class="label-bagian">Konseling individual</div>${d.konselingTerbaru.length ? d.konselingTerbaru.map(x => `<div class="daftar-item"><div class="isi">
         <a onclick="navigasi('konseling-detail',{id:'${e(x.id)}'})"><b>${e(x.siswa)}</b></a> <span class="kecil teks-sek">${e(x.kelas)}</span>
         <div class="kecil teks-sek">${e(x.kode)} · ${e(tglPendek(x.tanggal))} · ${e(lbl('bidang', x.bidang))}</div></div>${lencanaStatus('status_konseling', x.status)}</div>`).join('')
-      : kosong('Belum ada sesi konseling.', 'chat'), { ikon: 'chat', aksi: `<a onclick="navigasi('konseling')">Semua sesi</a>` })}
-    ${kartu('Jadwal mendatang', d.jadwal.length ? d.jadwal.map(itemJadwal).join('') : kosong('Belum ada jadwal mendatang.', 'calendar'),
-      { ikon: 'calendar', aksi: `<a onclick="navigasi('jadwal')">Kalender</a>` })}
-    ${kartu('Tindak lanjut tertunda', d.tlTertunda.length ? d.tlTertunda.map(t => `<div class="daftar-item"><div class="isi"><b>${e(t.judul)}</b>
+      : kosong('Belum ada sesi konseling.', 'chat')}
+      <div class="label-bagian" style="margin-top:18px">Jurnal kegiatan</div>${d.jurnalTerbaru.length ? d.jurnalTerbaru.map(j => `<div class="daftar-item"><div class="isi"><b>${e(j.judul)}</b>
+        <div class="kecil teks-sek">${e(tglPendek(j.tanggal))} · ${e(j.jam_mulai)}–${e(j.jam_selesai)}</div></div>${lencana(j.kategori, 'polos')}</div>`).join('')
+      : kosong('Belum ada jurnal.', 'book')}`, { ikon: 'clock', aksi: `<a onclick="navigasi('konseling')">Semua sesi</a>` })}
+    ${kartu('Perlu perhatian', `<div class="label-bagian">Siswa perlu pendampingan</div>${d.perluPendampingan.length ? d.perluPendampingan.map(p => `<div class="daftar-item"><div class="isi">
+        <a onclick="navigasi('siswa-profil',{id:'${e(p.id)}'})"><b>${e(p.nama)}</b></a> <span class="kecil teks-sek">${e(p.kelas)}</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${p.alasan.map(a => lencana(a, /Alpa|menurun/.test(a) ? 'merah' : 'kuning')).join('')}</div></div></div>`).join('')
+      : kosong('Tidak ada siswa yang perlu pendampingan khusus.', 'users')}
+      <div class="label-bagian" style="margin-top:18px">Tindak lanjut tertunda</div>${d.tlTertunda.length ? d.tlTertunda.map(t => `<div class="daftar-item"><div class="isi"><b>${e(t.judul)}</b>
         <div class="kecil teks-sek">${t.siswa ? e(t.siswa) + ' · ' : ''}Tenggat ${e(tglPendek(t.tenggat))}</div></div>
         ${t.terlambat ? lencana('Terlambat', 'merah') : lencanaStatus('status_tl', t.status)}</div>`).join('')
-      : kosong('Tidak ada tindak lanjut tertunda.', 'check'), { ikon: 'check', aksi: `<a onclick="navigasi('tindaklanjut')">Semua</a>` })}
-    ${kartu('Jurnal terbaru', d.jurnalTerbaru.length ? d.jurnalTerbaru.map(j => `<div class="daftar-item"><div class="isi"><b>${e(j.judul)}</b>
-        <div class="kecil teks-sek">${e(tglPendek(j.tanggal))} · ${e(j.jam_mulai)}–${e(j.jam_selesai)}</div></div>${lencana(j.kategori, 'polos')}</div>`).join('')
-      : kosong('Belum ada jurnal.', 'book'), { ikon: 'book', aksi: `<a onclick="navigasi('jurnal')">Buka jurnal</a>` })}
-  </div>
-  <div class="jarak">${kartu('Siswa perlu pendampingan', d.perluPendampingan.length ? d.perluPendampingan.map(p => `<div class="daftar-item"><div class="isi">
-      <a onclick="navigasi('siswa-profil',{id:'${e(p.id)}'})"><b>${e(p.nama)}</b></a> <span class="kecil teks-sek">${e(p.kelas)}</span></div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${p.alasan.map(a => lencana(a, /Alpa|menurun/.test(a) ? 'merah' : 'kuning')).join('')}</div></div>`).join('')
-    : kosong('Tidak ada siswa yang perlu pendampingan khusus.', 'users'), { ikon: 'alert', aksi: `<a onclick="navigasi('siswa',{perlu:true})">Lihat semua</a>` })}</div>`;
+      : kosong('Tidak ada tindak lanjut tertunda.', 'check')}`,
+      { ikon: 'alert', kelas: 'panel-hangat', aksi: `<a onclick="navigasi('siswa',{perlu:true})">Lihat siswa</a>` })}
+  </div>`;
   pasangHeroNotif(el, notif);
   $$('[data-pintas]', el).forEach(b => b.onclick = () => { const p = PINTASAN_HARIAN[Number(b.getAttribute('data-pintas'))]; navigasi(p[0], p[4] || {}); });
   if ($('#muat-contoh')) $('#muat-contoh').onclick = ev => muatContoh(ev.currentTarget);
@@ -120,6 +130,15 @@ function itemJadwal(j) {
   return `<div class="daftar-item"><div class="tgl"><b>${t.getUTCDate()}</b><span>${BULAN[t.getUTCMonth()].substring(0, 3)}</span></div>
     <div class="isi"><b>${e(j.agenda)}</b><div class="kecil teks-sek">${e(j.jam_mulai)} · ${e(lbl('jenis_jadwal', j.jenis))} · ${e(j.sasaran || '')}</div>
     <div class="kecil teks-sek">${e(j.tempat || '')}</div></div>${lencanaStatus('status_jadwal', j.status)}</div>`;
+}
+
+/** Rincian status tindak lanjut (warna status selalu bersama ikon dan label). */
+function statusTL(t) {
+  return `<div class="status-daftar">
+    <div><span style="color:var(--success)">${ik('check')}</span><span><b>${t.selesai}</b><span>Selesai</span></span></div>
+    <div><span style="color:var(--primary)">${ik('clock')}</span><span><b>${t.proses}</b><span>Dalam proses</span></span></div>
+    <div><span style="color:#B07A1C">${ik('info')}</span><span><b>${t.belum}</b><span>Belum dimulai</span></span></div>
+    <div><span style="color:var(--danger)">${ik('alert')}</span><span><b>${t.terlambat}</b><span>Terlambat</span></span></div></div>`;
 }
 
 /** Rasio penyelesaian kasus + status tindak lanjut (warna status selalu bersama ikon dan label). */

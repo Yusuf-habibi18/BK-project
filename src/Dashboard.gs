@@ -75,6 +75,10 @@ function dashboard_() {
       menitJurnal: jurnalBulan.reduce(function (s, j) { return s + durasiMenit_(j.jam_mulai, j.jam_selesai); }, 0),
       sesiBulanIni: konseling.filter(function (x) { return dalamRentang_(x.tanggal, bMulai, bSelesai); }).length,
       tlTertunda: tlTertunda.length,
+      tlTotal: tl.filter(function (t) { return t.status !== 'batal'; }).length,
+      tlSelesai: tl.filter(function (t) { return t.status === 'selesai'; }).length,
+      kasusBaru: kasus.filter(function (k) { return k.status === 'baru'; }).length,
+      kasusBaruBulanIni: kasus.filter(function (k) { return dalamRentang_(k.tanggal, bMulai, bSelesai); }).length,
       tlTerlambat: tlTertunda.filter(terlambat_).length
     },
     konselingTerbaru: konseling.slice().sort(function (a, b) { return (b.tanggal + b.jam_mulai).localeCompare(a.tanggal + a.jam_mulai); })
@@ -95,6 +99,12 @@ function dashboard_() {
     }),
     grafik: {
       sebaranBidang: PILIHAN.bidang.map(function (b) { return { bidang: b, jumlah: sebaran[b] }; }),
+      trenJurnal: bulan.map(function (m) {
+        return { label: labelBulan_(m), jumlah: aktif_('Jurnal').filter(function (j) { return j.tanggal.substring(0, 7) === m; }).length };
+      }),
+      trenKasus: bulan.map(function (m) {
+        return { label: labelBulan_(m), jumlah: kasus.filter(function (k) { return k.tanggal.substring(0, 7) === m; }).length };
+      }),
       trenKonseling: bulan.map(function (m) {
         return { label: labelBulan_(m), jumlah: konseling.filter(function (x) { return x.tanggal.substring(0, 7) === m; }).length };
       }),

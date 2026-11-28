@@ -131,7 +131,7 @@
       await buka('sekolah'); q('#simpan-sekolah').click();
       await tunggu(function () { return document.querySelector('.toast.sukses') || galatToast(); });
     });
-    await langkah('Dasbor: kembali tampil', async function () { await buka('dashboard'); await tunggu(function () { return q('.pintasan-grid'); }); });
+    await langkah('Dasbor: kembali tampil', async function () { await buka('dashboard'); await tunggu(function () { return q('.strip-pintasan'); }); });
     var gagal = hasil.filter(function (h) { return h.indexOf('GAGAL') === 0; });
     document.title = 'E2E ' + (hasil.length - gagal.length) + '/' + hasil.length + (galatJs.length ? ' JSERR:' + galatJs.join('|') : '') + ' ' + gagal.join(' ; ');
   }

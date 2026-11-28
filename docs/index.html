@@ -496,6 +496,10 @@ function dashboard_() {
       menitJurnal: jurnalBulan.reduce(function (s, j) { return s + durasiMenit_(j.jam_mulai, j.jam_selesai); }, 0),
       sesiBulanIni: konseling.filter(function (x) { return dalamRentang_(x.tanggal, bMulai, bSelesai); }).length,
       tlTertunda: tlTertunda.length,
+      tlTotal: tl.filter(function (t) { return t.status !== 'batal'; }).length,
+      tlSelesai: tl.filter(function (t) { return t.status === 'selesai'; }).length,
+      kasusBaru: kasus.filter(function (k) { return k.status === 'baru'; }).length,
+      kasusBaruBulanIni: kasus.filter(function (k) { return dalamRentang_(k.tanggal, bMulai, bSelesai); }).length,
       tlTerlambat: tlTertunda.filter(terlambat_).length
     },
     konselingTerbaru: konseling.slice().sort(function (a, b) { return (b.tanggal + b.jam_mulai).localeCompare(a.tanggal + a.jam_mulai); })
@@ -516,6 +520,12 @@ function dashboard_() {
     }),
     grafik: {
       sebaranBidang: PILIHAN.bidang.map(function (b) { return { bidang: b, jumlah: sebaran[b] }; }),
+      trenJurnal: bulan.map(function (m) {
+        return { label: labelBulan_(m), jumlah: aktif_('Jurnal').filter(function (j) { return j.tanggal.substring(0, 7) === m; }).length };
+      }),
+      trenKasus: bulan.map(function (m) {
+        return { label: labelBulan_(m), jumlah: kasus.filter(function (k) { return k.tanggal.substring(0, 7) === m; }).length };
+      }),
       trenKonseling: bulan.map(function (m) {
         return { label: labelBulan_(m), jumlah: konseling.filter(function (x) { return x.tanggal.substring(0, 7) === m; }).length };
       }),
@@ -2955,37 +2965,43 @@ window.SIMBA_DEMO = {
  * Skala jarak 4px: 4 8 12 16 20 24 32.
  * ========================================================= */
 :root {
-  --background: #F8FAFC;
+  /* Premium Soft-Tech: biru & putih sebagai identitas */
+  --background: #F4F8FF;
   --surface: #FFFFFF;
-  --primary: #2563EB;
-  --primary-hover: #1D4ED8;
-  --primary-dark: #1D4ED8;
-  --primary-light: #EFF6FF;
-  --sidebar: #FFFFFF;
-  --text-primary: #1E293B;
-  --text-secondary: #64748B;
-  --text-muted: #94A3B8;
-  --border: #E2E8F0;
-  --line: #E2E8F0;
-  --hover: #F1F5F9;
-  --success: #16A36A;
-  --warning: #D99A28;
-  --danger: #DC5555;
-  --success-bg: #ECFDF3;
-  --warning-bg: #FFF8EB;
-  --danger-bg: #FEF2F2;
-  /* Seri grafik: satu keluarga biru yang tervalidasi buta warna */
+  --primary: #3678E8;
+  --primary-hover: #2459B8;
+  --primary-dark: #2459B8;
+  --primary-light: #EAF2FF;
+  --blue-light: #DCEBFF;
+  --cyan: #65C8E8;
+  --teal: #42B9A4;
+  --navy: #15345B;
+  --navy-2: #1C416E;
+  --sidebar: #15345B;
+  --text-primary: #263449;
+  --text-secondary: #718096;
+  --text-muted: #A0AEC0;
+  --border: #E4EBF4;
+  --line: #E4EBF4;
+  --hover: #F1F6FD;
+  --success: #20A477;
+  --warning: #E6A642;
+  --danger: #E16B70;
+  --success-bg: #E8F7F1;
+  --warning-bg: #FDF5E7;
+  --danger-bg: #FCEEEF;
   --seri-1: #2F6FDB;
   --seri-2: #14A3B8;
   --seri-3: #5B6CD9;
   --seri-4: #4FB3F0;
-  --radius: 12px;
-  --radius-sm: 8px;
-  --shadow: 0 1px 2px rgba(15, 23, 42, .04);
-  --shadow-md: 0 4px 12px rgba(15, 23, 42, .06);
-  --shadow-lg: 0 16px 40px rgba(15, 23, 42, .14);
-  --sidebar-w: 256px;
-  --topbar-h: 64px;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow: 0 1px 2px rgba(21, 52, 91, .04), 0 2px 8px rgba(21, 52, 91, .04);
+  --shadow-md: 0 8px 24px rgba(21, 52, 91, .08);
+  --shadow-lg: 0 20px 48px rgba(21, 52, 91, .16);
+  --sidebar-w: 264px;
+  --topbar-h: 68px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
   --font: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -3007,43 +3023,55 @@ p { margin: 0 0 8px; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
 .aurora { display: none; }
 
-/* ---------- AppSidebar ---------- */
+/* ---------- AppSidebar (navy) ---------- */
 .app { display: flex; min-height: 100vh; }
-.sidebar { width: var(--sidebar-w); position: fixed; inset: 0 auto 0 0; display: flex; flex-direction: column; z-index: 40;
-  background: var(--sidebar); border-right: 1px solid var(--border); transition: transform .25s ease; }
-.sidebar .merek { display: flex; align-items: center; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--border); }
-.logo { width: 36px; height: 36px; border-radius: 10px; background: var(--primary); color: #fff; display: grid; place-items: center;
-  font-weight: 700; font-size: 13px; letter-spacing: .3px; flex: none; }
-.merek b { display: block; font-size: 15px; font-weight: 700; }
-.merek span { display: block; font-size: 12px; color: var(--text-secondary); }
-.nav { flex: 1; overflow-y: auto; padding: 8px 12px 12px; }
-.nav-judul { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); padding: 16px 12px 6px; font-weight: 600; }
-.nav a { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: var(--radius-sm); color: #334155; font-weight: 500;
-  font-size: 14px; margin-bottom: 2px; text-decoration: none; transition: background .15s, color .15s; }
-.nav a .ikon-bulat { width: 20px; height: 20px; display: grid; place-items: center; color: var(--text-muted); flex: none; }
+.sidebar { width: var(--sidebar-w); position: fixed; inset: 0 auto 0 0; display: flex; flex-direction: column; z-index: 40; color: #fff;
+  background:
+    radial-gradient(260px 220px at 110% 102%, rgba(101, 200, 232, .22), transparent 70%),
+    radial-gradient(200px 200px at -20% 0%, rgba(54, 120, 232, .35), transparent 70%),
+    linear-gradient(180deg, #17396A 0%, var(--navy) 55%, #122C4D 100%);
+  transition: transform .25s ease; }
+.sidebar::after { content: ""; position: absolute; inset: auto 0 0 0; height: 180px; pointer-events: none; opacity: .5;
+  background-image: radial-gradient(rgba(255, 255, 255, .14) 1px, transparent 1.2px); background-size: 14px 14px;
+  -webkit-mask-image: linear-gradient(transparent, #000 70%); mask-image: linear-gradient(transparent, #000 70%); }
+.sidebar .merek { display: flex; align-items: center; gap: 12px; padding: 20px 20px 18px; position: relative; z-index: 1; }
+.logo { width: 40px; height: 40px; border-radius: 12px; color: #fff; display: grid; place-items: center; flex: none;
+  font-weight: 800; font-size: 14px; letter-spacing: .3px; background: linear-gradient(135deg, #3678E8 0%, #65C8E8 100%);
+  box-shadow: 0 6px 16px rgba(54, 120, 232, .35), inset 0 1px 0 rgba(255, 255, 255, .35); }
+.merek b { display: block; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.merek span { display: block; font-size: 12px; color: rgba(255, 255, 255, .6); }
+.kotak-login .merek span, .layar-login .merek span { color: var(--text-secondary); }
+.nav { flex: 1; overflow-y: auto; padding: 4px 12px 12px; position: relative; z-index: 1; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
+.nav-judul { font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: rgba(255, 255, 255, .42); padding: 16px 12px 6px; font-weight: 600; }
+.nav a { position: relative; display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: var(--radius-sm); color: rgba(255, 255, 255, .76);
+  font-weight: 500; font-size: 14px; margin-bottom: 2px; text-decoration: none; transition: background .2s, color .2s; }
+.nav a .ikon-bulat { width: 20px; height: 20px; display: grid; place-items: center; color: rgba(255, 255, 255, .55); flex: none; transition: color .2s; }
 .nav a .ikon-bulat .ikon { width: 19px; height: 19px; }
-.nav a:hover { background: var(--hover); color: var(--text-primary); }
-.nav a:hover .ikon-bulat { color: var(--text-secondary); }
-.nav a.aktif { background: var(--primary-light); color: var(--primary); font-weight: 600; }
-.nav a.aktif .ikon-bulat { color: var(--primary); }
-.sidebar .kaki { padding: 12px; border-top: 1px solid var(--border); }
-.pengguna-sidebar { display: flex; gap: 10px; align-items: center; padding: 4px 8px 8px; min-width: 0; }
+.nav a:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+.nav a:hover .ikon-bulat { color: #fff; }
+.nav a.aktif { background: linear-gradient(90deg, rgba(54, 120, 232, .55), rgba(54, 120, 232, .18)); color: #fff; font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.nav a.aktif::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--cyan); }
+.nav a.aktif .ikon-bulat { color: #fff; }
+.sidebar .kaki { padding: 12px; border-top: 1px solid rgba(255, 255, 255, .1); position: relative; z-index: 1; }
+.pengguna-sidebar { display: flex; gap: 10px; align-items: center; padding: 8px; min-width: 0; border-radius: var(--radius-sm); background: rgba(255, 255, 255, .06); margin-bottom: 6px; }
 .pengguna-sidebar b { display: block; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pengguna-sidebar span { display: block; font-size: 12px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 168px; }
-.sidebar .kaki .tombol { width: 100%; justify-content: flex-start; }
-.avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--primary-light); color: var(--primary); display: grid; place-items: center;
-  font-weight: 600; font-size: 13px; flex: none; }
+.pengguna-sidebar span { display: block; font-size: 11.5px; color: rgba(255, 255, 255, .6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 168px; }
+.sidebar .kaki .tombol { width: 100%; justify-content: flex-start; color: rgba(255, 255, 255, .8); }
+.sidebar .kaki .tombol:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.avatar { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #DCEBFF, #D6F2FA); color: var(--primary-dark);
+  display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
 
 /* ---------- AppHeader ---------- */
 .utama { flex: 1; margin-left: var(--sidebar-w); min-width: 0; display: flex; flex-direction: column; }
-.topbar { position: sticky; top: 0; z-index: 30; height: var(--topbar-h); display: flex; align-items: center; gap: 12px; padding: 0 24px;
-  background: var(--surface); border-bottom: 1px solid var(--border); }
+.topbar { position: sticky; top: 0; z-index: 30; height: var(--topbar-h); display: flex; align-items: center; gap: 12px; padding: 0 32px;
+  background: rgba(255, 255, 255, .88); border-bottom: 1px solid var(--border); -webkit-backdrop-filter: saturate(160%) blur(10px); backdrop-filter: saturate(160%) blur(10px); }
 .topbar .tombol-menu { display: none; }
 .jejak { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--text-secondary); overflow: hidden; white-space: nowrap; }
 .jejak b { color: var(--text-primary); font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .jejak .pemisah { color: var(--text-muted); }
-.chip-ta { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--border);
-  color: var(--text-secondary); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.chip-ta { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--primary-light);
+  color: var(--primary-dark); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .tombol-ikon { position: relative; width: 38px; height: 38px; border-radius: var(--radius-sm); border: 1px solid transparent; background: transparent;
   color: var(--text-secondary); display: grid; place-items: center; cursor: pointer; transition: background .15s, color .15s; }
 .tombol-ikon:hover { background: var(--hover); color: var(--text-primary); }
@@ -3072,30 +3100,47 @@ p { margin: 0 0 8px; }
 
 /* ---------- PageHeader ---------- */
 .kepala-hal { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
-.kepala-hal h1 { font-size: 24px; }
+.kepala-hal h1 { font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
+.alis { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--primary); margin-bottom: 6px; }
+.alis::before { content: ""; width: 14px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--primary), var(--cyan)); }
 .kepala-hal .judul p { color: var(--text-secondary); margin: 4px 0 0; font-size: 14px; }
 .aksi-baris { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .kembali { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); font-weight: 500; font-size: 13.5px; margin-bottom: 12px; }
 
-/* ---------- Kartu sambutan (tanpa latar dekoratif) ---------- */
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 24px; align-items: center; padding: 24px; margin-bottom: 16px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
-.hero .isi-hero { min-width: 0; }
-.hero .peran { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 12px; background: var(--primary-light);
-  font-size: 12px; font-weight: 600; color: var(--primary); margin-bottom: 10px; }
-.hero h1 { font-size: 24px; }
-.hero p { color: var(--text-secondary); margin: 6px 0 14px; max-width: 640px; }
-.hero .info-baris { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); margin-bottom: 14px; }
+/* ---------- Panel sambutan premium ---------- */
+.hero { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 36%); gap: 24px; align-items: center;
+  padding: 32px 36px; margin-bottom: 20px; border-radius: 24px; border: 1px solid #D6E5FA; box-shadow: var(--shadow-md);
+  background:
+    radial-gradient(420px 280px at 92% 0%, rgba(101, 200, 232, .35), transparent 70%),
+    radial-gradient(360px 260px at 70% 110%, rgba(66, 185, 164, .18), transparent 70%),
+    linear-gradient(120deg, #FFFFFF 0%, #EEF5FF 45%, #DCEBFF 100%); }
+.hero-hias { position: absolute; inset: 0; pointer-events: none; }
+.hero-hias svg { position: absolute; right: -40px; top: -60px; width: 70%; height: 150%; }
+.hero .isi-hero { position: relative; min-width: 0; }
+.hero .peran { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; border-radius: 13px; background: #fff;
+  font-size: 12px; font-weight: 700; color: var(--primary-dark); margin-bottom: 12px; box-shadow: 0 2px 8px rgba(54, 120, 232, .12); }
+.hero h1 { font-size: 30px; font-weight: 700; letter-spacing: -.025em; color: var(--navy); }
+.hero p { color: #4E5D73; margin: 8px 0 16px; max-width: 560px; font-size: 15px; }
+.hero .info-baris { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: #4E5D73; margin-bottom: 16px; }
 .hero .info-baris span { display: inline-flex; gap: 6px; align-items: center; }
-.hero-notif { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-.hero-notif button { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 8px; border-radius: var(--radius-sm); cursor: pointer;
-  font: inherit; font-size: 13px; font-weight: 500; color: var(--text-primary); background: var(--surface); border: 1px solid var(--border); transition: background .15s; }
-.hero-notif button:hover { background: var(--hover); }
-.hero-notif .ik { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; color: var(--primary); background: var(--primary-light); }
-.hero-notif .penting .ik { color: var(--danger); background: var(--danger-bg); }
+.hero-notif { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.hero-notif button { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 6px; border-radius: 17px; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--text-primary); background: rgba(255, 255, 255, .9); border: 1px solid rgba(214, 229, 250, .9);
+  box-shadow: 0 2px 8px rgba(21, 52, 91, .05); transition: transform .2s var(--ease), box-shadow .2s; }
+.hero-notif button:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(21, 52, 91, .1); }
+.hero-notif .ik { width: 24px; height: 24px; border-radius: 12px; display: grid; place-items: center; color: #fff; background: var(--primary); }
+.hero-notif .penting .ik { background: var(--danger); }
 .hero-notif .tenang { cursor: default; color: var(--text-secondary); }
-.ilustrasi-bk { justify-self: end; width: 100%; max-width: 190px; pointer-events: none; }
-.ilustrasi-bk svg { display: block; width: 100%; height: auto; max-height: 165px; }
+.hero .aksi-baris .tombol { height: 42px; padding: 0 18px; }
+.ilustrasi-bk { position: relative; justify-self: end; width: 100%; max-width: 330px; pointer-events: none; animation: melayang 6s ease-in-out infinite alternate; }
+.ilustrasi-bk svg { display: block; width: 100%; height: auto; max-height: 270px; filter: drop-shadow(0 18px 24px rgba(21, 52, 91, .12)); }
+@keyframes melayang { from { transform: translateY(3px); } to { transform: translateY(-5px); } }
+.gs-hati { transform-box: fill-box; transform-origin: center; animation: gs-denyut 2.6s ease-in-out infinite; }
+.gs-balon, .gs-bintang { transform-box: fill-box; transform-origin: center; animation: gs-ambang 4.5s ease-in-out infinite; }
+.gs-bintang { animation-duration: 5.2s; animation-delay: -2s; }
+@keyframes gs-denyut { 0%, 60%, 100% { transform: scale(1); } 15% { transform: scale(1.12); } 30% { transform: scale(.98); } 45% { transform: scale(1.08); } }
+@keyframes gs-ambang { 50% { transform: translateY(-7px) rotate(-3deg); } }
 .gs-lambai-guru { transform-box: view-box; transform-origin: 172px 228px; animation: gs-lambai-kiri 2.8s ease-in-out infinite; }
 .gs-lambai-siswa { transform-box: view-box; transform-origin: 346px 264px; animation: gs-lambai-kanan 2.8s ease-in-out -1.4s infinite; }
 @keyframes gs-lambai-kiri { 0%, 60%, 100% { transform: rotate(0deg); } 15% { transform: rotate(-12deg); } 30% { transform: rotate(8deg); } 45% { transform: rotate(-9deg); } }
@@ -3104,8 +3149,8 @@ p { margin: 0 0 8px; }
 /* ---------- Kartu ---------- */
 .kartu { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
 .kartu-kepala { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--border); flex-wrap: wrap; min-height: 52px; }
-.kartu-kepala h2 { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
-.ikon-judul { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: none; background: var(--hover); color: var(--text-secondary); }
+.kartu-kepala h2 { font-size: 15.5px; font-weight: 700; display: flex; align-items: center; gap: 10px; color: var(--navy); }
+.ikon-judul { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex: none; background: var(--primary-light); color: var(--primary); }
 .ikon-judul .ikon { width: 16px; height: 16px; }
 .ikon-judul.w-merah { background: var(--danger-bg); color: var(--danger); }
 .kartu-isi { padding: 20px; }
@@ -3116,24 +3161,44 @@ p { margin: 0 0 8px; }
 .grid-2 > .kartu + .kartu, .grid-3 > .kartu + .kartu, .grid-3b > .kartu + .kartu { margin-top: 0; }
 .jarak { margin-top: 16px; }
 
-/* ---------- StatCard ---------- */
-.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 16px; }
-.stat { padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); box-shadow: var(--shadow); }
-.stat .atas { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.stat .label { color: var(--text-secondary); font-size: 13px; font-weight: 500; }
-.stat .ik { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; flex: none; background: var(--primary-light); color: var(--primary); }
-.stat .ik .ikon { width: 17px; height: 17px; }
-.stat .ik.w-merah { background: var(--danger-bg); color: var(--danger); }
-.stat .nilai { font-size: 28px; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.stat .catatan { font-size: 12.5px; color: var(--text-secondary); }
+/* ---------- StatCard bervariasi ---------- */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-bottom: 20px; }
+.stat { position: relative; overflow: hidden; padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 4px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); transition: transform .25s var(--ease), box-shadow .25s var(--ease); }
+.stat:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+.stat::after { content: ""; position: absolute; right: -36px; top: -36px; width: 110px; height: 110px; border-radius: 50%; background: var(--aksen-lingkar, rgba(54, 120, 232, .07)); }
+.stat .atas { display: flex; justify-content: space-between; align-items: center; gap: 8px; position: relative; z-index: 1; }
+.stat .label { color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+.stat .ik { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; color: #fff;
+  background: var(--aksen, var(--primary)); box-shadow: 0 6px 14px var(--aksen-bayang, rgba(54, 120, 232, .28)); }
+.stat .ik .ikon { width: 18px; height: 18px; stroke-width: 2; }
+.stat .nilai { font-size: 32px; font-weight: 700; line-height: 1.1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--navy); position: relative; z-index: 1; margin-top: 6px; }
+.stat .catatan { font-size: 12.5px; color: var(--text-secondary); position: relative; z-index: 1; }
 .stat .catatan.bahaya { color: var(--danger); font-weight: 600; }
+.stat .mini { position: relative; z-index: 1; margin-top: 8px; height: 30px; display: flex; align-items: flex-end; }
+.stat .mini svg { width: 100%; height: 30px; overflow: visible; }
+.stat .mini .garis-mini { fill: none; stroke: var(--aksen, var(--primary)); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.stat .mini .area-mini { fill: var(--aksen, var(--primary)); opacity: .12; }
+.stat .mini-bar { position: relative; z-index: 1; margin-top: 12px; height: 6px; border-radius: 3px; background: rgba(21, 52, 91, .07); overflow: hidden; }
+.stat .mini-bar span { display: block; height: 100%; border-radius: 3px; background: var(--aksen, var(--primary)); }
+.stat.v-putih { --aksen: var(--primary); }
+.stat.v-biru { background: linear-gradient(150deg, #FFFFFF 0%, #EAF2FF 100%); border-color: #D6E5FA; --aksen: #3678E8; }
+.stat.v-cyan { background: linear-gradient(150deg, #FFFFFF 0%, #E6F6FB 100%); border-color: #CDEBF5; --aksen: #2BA9CF; --aksen-bayang: rgba(43, 169, 207, .3); --aksen-lingkar: rgba(101, 200, 232, .14); }
+.stat.v-teal { background: linear-gradient(150deg, #FFFFFF 0%, #E5F6F2 100%); border-color: #CBEBE3; --aksen: #2FA890; --aksen-bayang: rgba(47, 168, 144, .28); --aksen-lingkar: rgba(66, 185, 164, .14); }
+.stat.v-kuning { background: linear-gradient(150deg, #FFFFFF 0%, #FDF5E7 100%); border-color: #F4E3C3; --aksen: #D99230; --aksen-bayang: rgba(217, 146, 48, .28); --aksen-lingkar: rgba(230, 166, 66, .14); }
+.stat.v-navy { background: linear-gradient(150deg, #1C416E 0%, var(--navy) 100%); border-color: var(--navy); --aksen: var(--cyan); --aksen-bayang: rgba(0, 0, 0, .2); --aksen-lingkar: rgba(101, 200, 232, .16); }
+.stat.v-navy .label, .stat.v-navy .catatan { color: rgba(255, 255, 255, .72); }
+.stat.v-navy .nilai { color: #fff; }
+.stat.v-navy .ik { color: var(--navy); }
+.stat.v-navy .mini-bar { background: rgba(255, 255, 255, .15); }
 
 /* ---------- Tombol ---------- */
 .tombol { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: var(--radius-sm);
   font: inherit; font-weight: 600; font-size: 13.5px; cursor: pointer; border: 1px solid var(--primary); white-space: nowrap;
   background: var(--primary); color: #fff; transition: background .15s, border-color .15s, color .15s; text-decoration: none; }
 .tombol:hover { background: var(--primary-hover); border-color: var(--primary-hover); text-decoration: none; }
+.tombol:not(.hantu):not(.sekunder) { box-shadow: 0 4px 12px rgba(54, 120, 232, .22); }
+.tombol:active { transform: translateY(1px); }
 .tombol.sekunder { background: var(--surface); color: var(--text-primary); border-color: var(--border); }
 .tombol.sekunder:hover { background: var(--hover); border-color: #CBD5E1; }
 .tombol.hantu { background: transparent; color: var(--text-secondary); border-color: transparent; }
@@ -3197,7 +3262,7 @@ select.input { padding-right: 32px; appearance: none; background-image: url("dat
 /* ---------- DataTable ---------- */
 .tabel-bungkus { overflow-x: auto; }
 table.tabel { width: 100%; border-collapse: collapse; }
-.tabel th { text-align: left; font-size: 12px; font-weight: 600; color: var(--text-secondary); padding: 10px 16px; background: var(--background);
+.tabel th { text-align: left; font-size: 12px; font-weight: 600; color: #5A6B85; padding: 11px 16px; background: #F6F9FE;
   border-bottom: 1px solid var(--border); white-space: nowrap; }
 .tabel th .urut { display: inline-flex; align-items: center; gap: 4px; border: none; background: none; font: inherit; color: inherit; cursor: pointer; padding: 0; }
 .tabel th .urut:hover { color: var(--text-primary); }
@@ -3206,7 +3271,7 @@ table.tabel { width: 100%; border-collapse: collapse; }
 .tabel td { padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; font-size: 14px; }
 .tabel tr:last-child td { border-bottom: none; }
 .tabel tbody tr.klik { cursor: pointer; }
-.tabel tbody tr:hover td { background: #FAFBFD; }
+.tabel tbody tr:hover td { background: #F7FAFF; }
 .tabel td.aksi { text-align: right; white-space: nowrap; }
 .tabel .utama-sel b { display: block; font-weight: 600; }
 .tabel .utama-sel span { font-size: 12.5px; color: var(--text-secondary); }
@@ -3329,6 +3394,41 @@ table.tabel { width: 100%; border-collapse: collapse; }
 .pintasan-item:hover .ik { background: #fff; color: var(--primary); }
 .pintasan-item .ik .ikon { width: 16px; height: 16px; }
 
+/* ---------- Dasbor: komposisi ---------- */
+.grid-dasbor { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; }
+.grid-dasbor > .kartu + .kartu { margin-top: 0; }
+.grid-analitik { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.grid-analitik > .kartu + .kartu { margin-top: 0; }
+.strip-pintasan { display: grid; grid-template-columns: repeat(10, minmax(92px, 1fr)); gap: 10px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
+.strip-pintasan .pintasan-item { flex-direction: column; align-items: center; min-width: 0; padding: 14px 8px; gap: 8px; text-align: center; border-radius: 14px; }
+.strip-pintasan .pintasan-item .ik { width: 40px; height: 40px; border-radius: 12px; background: var(--primary-light); color: var(--primary); }
+.strip-pintasan .pintasan-item:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.strip-pintasan .pintasan-item:hover .ik { background: var(--primary); color: #fff; }
+.cincin-wadah { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.cincin { width: 120px; height: 120px; flex: none; }
+.cincin .jalur-c { fill: none; stroke: #EDF2FA; stroke-width: 12; }
+.cincin .isi-c { fill: none; stroke: var(--success); stroke-width: 12; stroke-linecap: round; }
+.cincin .pusat-nilai { font-size: 24px; font-weight: 700; fill: var(--navy); font-family: var(--font); }
+.cincin .pusat-label { font-size: 10.5px; fill: var(--text-secondary); font-family: var(--font); }
+.cincin-wadah .status-daftar { flex: 1; min-width: 130px; grid-template-columns: 1fr; }
+.grid-analitik .status-daftar { gap: 2px 12px; }
+.grid-analitik .status-daftar > div { border: 0; padding: 5px 0; }
+.grid-analitik .status-daftar b { display: inline; font-size: 15px; margin-right: 6px; }
+.grid-analitik .status-daftar span span { font-size: 12.5px; }
+.grid-analitik .cincin { width: 108px; height: 108px; }
+.kartu.tinggi-penuh { display: flex; flex-direction: column; }
+.kartu.tinggi-penuh > .kartu-isi { flex: 1; display: flex; flex-direction: column; }
+.tinggi-penuh .garis-grafik { flex: 1; display: flex; flex-direction: column; }
+.tinggi-penuh .garis-grafik .plot { flex: 1; min-height: 200px; height: auto; }
+.jadwal-lini .daftar-item .tgl { background: linear-gradient(160deg, #EAF2FF, #DCEBFF); border-color: #D6E5FA; color: var(--primary-dark); }
+.panel-hangat { background: linear-gradient(160deg, #FFFFFF 0%, #FBFDFF 60%, #F3F8FF 100%); }
+.label-bagian { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary); margin: 0 0 10px; }
+.label-bagian + .daftar-item { padding-top: 0; }
+.grafik-masuk { animation: grafik-masuk .7s var(--ease); }
+@keyframes grafik-masuk { from { opacity: .4; transform: translateY(6px); } }
+.bar-baris .isi-bar { animation: tumbuh-x .9s var(--ease); transform-origin: left; }
+@keyframes tumbuh-x { from { transform: scaleX(.15); } }
+
 /* ---------- Absensi ---------- */
 .daftar-absen { display: grid; gap: 8px; }
 .baris-absen { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 220px); gap: 12px; align-items: center; padding: 10px 12px;
@@ -3449,7 +3549,10 @@ table.tabel { width: 100%; border-collapse: collapse; }
   .topbar { padding: 0 16px; }
   .topbar .tombol-menu { display: inline-flex; }
   .konten { padding: 20px 20px 32px; }
-  .grid-3, .grid-3b { grid-template-columns: 1fr; }
+  .grid-3, .grid-3b, .grid-dasbor { grid-template-columns: 1fr; }
+  .grid-analitik { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid-analitik > .kartu:last-child { grid-column: 1 / -1; }
+  .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 32%); }
   .laporan-tata { grid-template-columns: 1fr; }
   .form-grid.tiga { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pintasan-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -3462,14 +3565,19 @@ table.tabel { width: 100%; border-collapse: collapse; }
   .chip-ta, .menu-profil-tombol .nama-profil, #tombol-rekap span, .jejak > span { display: none; }
   .konten { padding: 16px 12px 32px; }
   .panel-menu, .panel-menu.sempit { position: fixed; left: 8px; right: 8px; top: 60px; width: auto; }
-  .hero { grid-template-columns: 1fr; padding: 18px; }
-  .ilustrasi-bk { display: none; }
+  .hero { grid-template-columns: 1fr; padding: 22px 18px; border-radius: 20px; }
+  .hero h1 { font-size: 23px; }
+  .ilustrasi-bk, .hero-hias { display: none; }
+  .strip-pintasan { grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+  .strip-pintasan .pintasan-item { width: auto; }
+  .grid-dasbor { grid-template-columns: 1fr; }
+  .stat .nilai { font-size: 26px; }
   .hero h1, .kepala-hal h1 { font-size: 20px; }
   .hero .aksi-baris .tombol { flex: 1; }
   .kepala-hal { margin-bottom: 16px; }
   .kepala-hal .aksi-baris { width: 100%; }
   .kepala-hal .aksi-baris .tombol { flex: 1; }
-  .grid-2 { grid-template-columns: 1fr; }
+  .grid-2, .grid-analitik { grid-template-columns: 1fr; }
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .stat { padding: 12px 14px; }
   .stat .nilai { font-size: 22px; }
@@ -3941,8 +4049,16 @@ window.addEventListener('load', mulai);
  * RuangBK — komponen UI yang dipakai ulang.
  * ========================================================= */
 
+/** Nama kelompok menu halaman aktif, untuk label kecil di atas judul. */
+function grupHalaman() {
+  const id = (typeof INDUK !== 'undefined' && INDUK[S.hal] !== undefined) ? INDUK[S.hal] : S.hal;
+  const g = (typeof MENU !== 'undefined') ? MENU.find(m => m.item.some(i => i.id === id)) : null;
+  return g ? g.grup : (S.hal === 'akun' ? 'Akun' : '');
+}
+
 function kepalaHal(judul, deskripsi, aksi) {
-  return `<div class="kepala-hal"><div class="judul"><h1>${e(judul)}</h1>${deskripsi ? `<p>${e(deskripsi)}</p>` : ''}</div>
+  const alis = grupHalaman();
+  return `<div class="kepala-hal"><div class="judul">${alis ? `<div class="alis">${e(alis)}</div>` : ''}<h1>${e(judul)}</h1>${deskripsi ? `<p>${e(deskripsi)}</p>` : ''}</div>
     ${aksi ? `<div class="aksi-baris">${aksi}</div>` : ''}</div>`;
 }
 
@@ -3958,11 +4074,39 @@ function kartu(judul, isi, opsi) {
     <div class="${opsi.tanpaPadding ? '' : 'kartu-isi'}">${isi}</div></section>`;
 }
 
-/** StatCard kaca: label, angka besar, ikon dalam latar bulat lembut. */
-function statCard(label, nilai, ikon, warna, catatan, catatanBahaya) {
-  return `<div class="stat"><div class="atas"><span class="label">${e(label)}</span><div class="ik ${warna || ''}">${ik(ikon)}</div></div>
+/**
+ * StatCard: label, angka besar, ikon beraksen.
+ * opsi.varian: putih|biru|cyan|teal|kuning|navy; opsi.tren: [angka] → sparkline; opsi.persen: 0–100 → batang mini.
+ */
+function statCard(label, nilai, ikon, warna, catatan, catatanBahaya, opsi) {
+  opsi = opsi || {};
+  const mini = opsi.tren ? `<div class="mini">${sparkline(opsi.tren, label)}</div>`
+    : (opsi.persen !== undefined ? `<div class="mini-bar" role="img" aria-label="${e(label)}: ${opsi.persen}%"><span style="width:${Math.max(0, Math.min(100, opsi.persen))}%"></span></div>` : '');
+  return `<div class="stat v-${opsi.varian || 'putih'}"><div class="atas"><span class="label">${e(label)}</span><div class="ik">${ik(ikon)}</div></div>
     <div class="nilai">${e(nilai)}</div>
-    ${catatan ? `<div class="catatan ${catatanBahaya ? 'bahaya' : ''}">${e(catatan)}</div>` : ''}</div>`;
+    ${catatan ? `<div class="catatan ${catatanBahaya ? 'bahaya' : ''}">${e(catatan)}</div>` : ''}${mini}</div>`;
+}
+
+/** Sparkline kecil (satu seri, tanpa sumbu) untuk kartu statistik. */
+function sparkline(data, label) {
+  const n = data.length;
+  if (n < 2) return '';
+  const maks = Math.max(1, ...data);
+  const x = i => (i / (n - 1)) * 100;
+  const y = v => 27 - (v / maks) * 23;
+  const garis = data.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
+  return `<svg viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label="Tren ${e(label)} 6 bulan: ${data.join(', ')}">
+    <path class="area-mini" d="${garis} L100 30 L0 30 Z"/><path class="garis-mini" d="${garis}" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+/** Cincin persentase (misalnya tindak lanjut selesai). */
+function cincin(persen, label) {
+  const r = 48, k = 2 * Math.PI * r, p = Math.max(0, Math.min(100, persen)) / 100 * k;
+  return `<svg class="cincin" viewBox="0 0 120 120" role="img" aria-label="${e(label)}: ${persen}%">
+    <circle class="jalur-c" cx="60" cy="60" r="${r}"/>
+    ${persen ? `<circle class="isi-c" cx="60" cy="60" r="${r}" stroke-dasharray="${p.toFixed(1)} ${(k - p).toFixed(1)}" transform="rotate(-90 60 60)"/>` : ''}
+    <text class="pusat-nilai" x="60" y="63" text-anchor="middle">${persen}%</text>
+    <text class="pusat-label" x="60" y="80" text-anchor="middle">${e(label)}</text></svg>`;
 }
 
 function kosong(pesan, ikon) {
@@ -4139,6 +4283,14 @@ function ilustrasiBK() {
 /** Bagian sambutan dengan pita aurora di belakangnya dan ilustrasi BK di kanan. */
 function heroSambutan(o) {
   return `<section class="hero">
+    <div class="hero-hias" aria-hidden="true"><svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">
+      <circle cx="430" cy="210" r="170" fill="none" stroke="#FFFFFF" stroke-opacity=".7" stroke-width="1.5"/>
+      <circle cx="430" cy="210" r="120" fill="#FFFFFF" fill-opacity=".35"/>
+      <circle cx="430" cy="210" r="225" fill="none" stroke="#3678E8" stroke-opacity=".08" stroke-width="1.5" stroke-dasharray="4 8"/>
+      <rect x="560" y="40" width="54" height="54" rx="16" fill="#65C8E8" fill-opacity=".22" transform="rotate(18 587 67)"/>
+      <circle cx="250" cy="360" r="26" fill="#42B9A4" fill-opacity=".14"/>
+      <circle cx="300" cy="70" r="7" fill="#3678E8" fill-opacity=".25"/>
+      <circle cx="590" cy="330" r="10" fill="#3678E8" fill-opacity=".18"/></svg></div>
     <div class="isi-hero">
       <span class="peran">${ik('sparkle', 'kecil')} ${e(o.peran)}</span>
       <h1>${e(o.sapa)}</h1>
@@ -4168,10 +4320,10 @@ function grafikGaris(data, satuan) {
   const garis = titik.map((t, i) => (i ? 'L' : 'M') + t[0].toFixed(2) + ' ' + t[1].toFixed(2)).join(' ');
   const area = garis + ` L${x(n - 1).toFixed(2)} 100 L${x(0).toFixed(2)} 100 Z`;
   const id = 'gg' + Math.random().toString(36).slice(2, 8);
-  return `<div class="garis-grafik" role="img" aria-label="${e(data.map(d => d.label + ': ' + d.nilai + ' ' + (satuan || '')).join(', '))}">
+  return `<div class="garis-grafik grafik-masuk" role="img" aria-label="${e(data.map(d => d.label + ': ' + d.nilai + ' ' + (satuan || '')).join(', '))}">
     <div class="plot">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2563EB" stop-opacity=".22"/><stop offset="1" stop-color="#67D5E8" stop-opacity="0"/></linearGradient></defs>
+        <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3678E8" stop-opacity=".24"/><stop offset="1" stop-color="#67D5E8" stop-opacity="0"/></linearGradient></defs>
         ${[1, 2, 3].map(k => `<line class="kisi" x1="0" x2="100" y1="${100 - k * 20.5}" y2="${100 - k * 20.5}" vector-effect="non-scaling-stroke"/>`).join('')}
         <line class="alas" x1="0" x2="100" y1="100" y2="100" vector-effect="non-scaling-stroke"/>
         <path d="${area}" fill="url(#${id})"/>
@@ -4204,7 +4356,7 @@ function grafikDonat(data, pusatLabel) {
     jalan += p;
     return s;
   }).join('');
-  return `<div class="donat"><svg viewBox="0 0 120 120" role="img" aria-label="${e(data.map(d => d.label + ' ' + d.nilai).join(', '))}">
+  return `<div class="donat grafik-masuk"><svg viewBox="0 0 120 120" role="img" aria-label="${e(data.map(d => d.label + ' ' + d.nilai).join(', '))}">
       <circle cx="60" cy="60" r="${r}" fill="none" stroke="rgba(226,232,242,.8)" stroke-width="16"/>${seg}
       <text class="pusat-nilai" x="60" y="62" text-anchor="middle">${total}</text>
       <text class="pusat-label" x="60" y="78" text-anchor="middle">${e(pusatLabel || 'total')}</text></svg>
@@ -4538,48 +4690,58 @@ HALAMAN.dashboard = async el => {
   const ringkasHari = d.kosong ? 'Data sekolah masih kosong. Muat data contoh untuk mencoba semua menu, atau isi data sekolah Anda sendiri.'
     : `Hari ini ada ${s.jadwalHariIni} jadwal konseling, ${s.tlTertunda} tindak lanjut tertunda, dan ${s.kasusAktif} kasus aktif.`;
 
+  const pctTL = s.tlTotal ? Math.round(s.tlSelesai / s.tlTotal * 100) : 0;
   el.innerHTML = heroSambutan({ peran: 'Guru BK', sapa: `${salamWaktu()}, ${namaGuruBK().split(/[ ,]/)[0]}`, info, notif: d.kosong ? null : notif, deskripsi: ringkasHari, aksi }) +
   (d.adaContoh ? `<div class="pemberitahuan kuning">${ik('info')}<div>Data contoh sedang aktif dan ditandai <b>contoh</b>.
     Hapus sekaligus lewat <a onclick="navigasi('sekolah',{tab:'contoh'})">Data Sekolah › Data contoh</a> sebelum memakai data asli.</div></div>` : '') +
   `<div class="stat-grid">
-    ${statCard('Siswa terdaftar', s.siswa, 'users', '', s.perlu + ' perlu pendampingan', s.perlu > 0)}
-    ${statCard('Sesi konseling bulan ini', s.sesiBulanIni, 'chat', '', s.layananBulanIni + ' layanan BK bulan ini')}
-    ${statCard('Tindak lanjut tertunda', s.tlTertunda, 'check', '', s.tlTerlambat ? s.tlTerlambat + ' melewati tenggat' : 'Tidak ada yang terlambat', s.tlTerlambat > 0)}
-    ${statCard('Kasus aktif', s.kasusAktif, 'folder', '', s.kasusBerat ? s.kasusBerat + ' tingkat berat' : 'Tidak ada kasus berat', s.kasusBerat > 0)}
-    ${statCard('Jurnal bulan ini', s.jurnalBulanIni, 'book', '', fmtDurasi(s.menitJurnal) + ' kegiatan')}
+    ${statCard('Siswa terdaftar', s.siswa, 'users', '', s.perlu ? s.perlu + ' perlu pendampingan' : 'Tidak ada yang perlu pendampingan', s.perlu > 0,
+      { varian: 'navy', persen: s.siswa ? Math.round((s.siswa - s.perlu) / s.siswa * 100) : 0 })}
+    ${statCard('Sesi konseling', s.sesiBulanIni, 'chat', '', 'bulan ini · ' + s.layananBulanIni + ' layanan BK', false,
+      { varian: 'biru', tren: g.trenKonseling.map(v => v.jumlah) })}
+    ${statCard('Tindak lanjut', s.tlTertunda, 'check', '', s.tlTerlambat ? 'tertunda · ' + s.tlTerlambat + ' lewat tenggat' : 'tertunda · ' + pctTL + '% selesai', s.tlTerlambat > 0,
+      { varian: 'kuning', persen: pctTL })}
+    ${statCard('Kasus baru', s.kasusBaru, 'folder', '', s.kasusBaruBulanIni + ' masuk bulan ini · ' + s.kasusAktif + ' aktif', false,
+      { varian: 'cyan', tren: g.trenKasus.map(v => v.jumlah) })}
+    ${statCard('Jurnal kegiatan', s.jurnalBulanIni, 'book', '', 'bulan ini · ' + fmtDurasi(s.menitJurnal), false,
+      { varian: 'teal', tren: g.trenJurnal.map(v => v.jumlah) })}
   </div>
-  ${kartu('Pintasan kerja harian', `<div class="pintasan-grid">${PINTASAN_HARIAN.map((p, i) =>
+  ${kartu('Pintasan kerja harian', `<div class="strip-pintasan">${PINTASAN_HARIAN.map((p, i) =>
     `<button class="pintasan-item" data-pintas="${i}"><span class="ik">${ik(p[1])}</span><span>${e(p[2])}</span></button>`).join('')}</div>`, { ikon: 'sparkle' })}
-  <div class="grid-2 jarak">
+  <div class="grid-dasbor jarak">
     ${kartu('Tren sesi konseling', grafikGaris(g.trenKonseling.map(v => ({ label: v.label, nilai: v.jumlah })), 'sesi'),
-      { ikon: 'trend', aksi: '<span class="kecil teks-sek">6 bulan terakhir</span>' })}
+      { ikon: 'trend', kelas: 'tinggi-penuh', aksi: '<span class="kecil teks-sek">6 bulan terakhir</span>' })}
+    ${kartu('Jadwal mendatang', d.jadwal.length ? d.jadwal.map(itemJadwal).join('') : kosong('Belum ada jadwal mendatang.', 'calendar'),
+      { ikon: 'calendar', kelas: 'jadwal-lini', aksi: `<a onclick="navigasi('jadwal')">Kalender</a>` })}
+  </div>
+  <div class="grid-analitik jarak">
     ${kartu('Kategori layanan', grafikDonat(g.sebaranBidang.map(b => ({ label: lbl('bidang', b.bidang), nilai: b.jumlah })), 'layanan'),
-      { ikon: 'chart', aksi: '<span class="kecil teks-sek">kasus & layanan, 6 bulan</span>' })}
+      { ikon: 'chart', aksi: '<span class="kecil teks-sek">6 bulan</span>' })}
     ${kartu('Kebutuhan siswa per bidang', g.responden ? grafikMendatar(g.kebutuhan.map(b => ({ label: lbl('bidang', b.bidang), nilai: b.rata })), '%') +
         `<p class="kecil teks-sek" style="margin:12px 0 0">Rata-rata skor kebutuhan dari ${g.responden} hasil asesmen (0–100). Informasi bimbingan, bukan diagnosis.</p>`
       : kosong('Belum ada hasil asesmen.', 'clipboard'), { ikon: 'clipboard', aksi: `<a onclick="navigasi('asesmen')">Analisis</a>` })}
-    ${kartu('Status tindak lanjut & kasus', progresTL(g.tindakLanjut) + `<div class="sub-judul">Penyelesaian kasus</div>` + rasioKasus(g.kasus),
+    ${kartu('Penyelesaian', `<div class="cincin-wadah">${cincin(pctTL, 'TL selesai')}${statusTL(g.tindakLanjut)}</div>
+      <div class="sub-judul">Penyelesaian kasus</div>${rasioKasus(g.kasus)}`,
       { ikon: 'check', aksi: `<a onclick="navigasi('tindaklanjut')">Kelola</a>` })}
   </div>
-  <div class="grid-2 jarak">
-    ${kartu('Konseling terbaru', d.konselingTerbaru.length ? d.konselingTerbaru.map(x => `<div class="daftar-item"><div class="isi">
+  <div class="grid-dasbor jarak">
+    ${kartu('Aktivitas terbaru', `<div class="label-bagian">Konseling individual</div>${d.konselingTerbaru.length ? d.konselingTerbaru.map(x => `<div class="daftar-item"><div class="isi">
         <a onclick="navigasi('konseling-detail',{id:'${e(x.id)}'})"><b>${e(x.siswa)}</b></a> <span class="kecil teks-sek">${e(x.kelas)}</span>
         <div class="kecil teks-sek">${e(x.kode)} · ${e(tglPendek(x.tanggal))} · ${e(lbl('bidang', x.bidang))}</div></div>${lencanaStatus('status_konseling', x.status)}</div>`).join('')
-      : kosong('Belum ada sesi konseling.', 'chat'), { ikon: 'chat', aksi: `<a onclick="navigasi('konseling')">Semua sesi</a>` })}
-    ${kartu('Jadwal mendatang', d.jadwal.length ? d.jadwal.map(itemJadwal).join('') : kosong('Belum ada jadwal mendatang.', 'calendar'),
-      { ikon: 'calendar', aksi: `<a onclick="navigasi('jadwal')">Kalender</a>` })}
-    ${kartu('Tindak lanjut tertunda', d.tlTertunda.length ? d.tlTertunda.map(t => `<div class="daftar-item"><div class="isi"><b>${e(t.judul)}</b>
+      : kosong('Belum ada sesi konseling.', 'chat')}
+      <div class="label-bagian" style="margin-top:18px">Jurnal kegiatan</div>${d.jurnalTerbaru.length ? d.jurnalTerbaru.map(j => `<div class="daftar-item"><div class="isi"><b>${e(j.judul)}</b>
+        <div class="kecil teks-sek">${e(tglPendek(j.tanggal))} · ${e(j.jam_mulai)}–${e(j.jam_selesai)}</div></div>${lencana(j.kategori, 'polos')}</div>`).join('')
+      : kosong('Belum ada jurnal.', 'book')}`, { ikon: 'clock', aksi: `<a onclick="navigasi('konseling')">Semua sesi</a>` })}
+    ${kartu('Perlu perhatian', `<div class="label-bagian">Siswa perlu pendampingan</div>${d.perluPendampingan.length ? d.perluPendampingan.map(p => `<div class="daftar-item"><div class="isi">
+        <a onclick="navigasi('siswa-profil',{id:'${e(p.id)}'})"><b>${e(p.nama)}</b></a> <span class="kecil teks-sek">${e(p.kelas)}</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${p.alasan.map(a => lencana(a, /Alpa|menurun/.test(a) ? 'merah' : 'kuning')).join('')}</div></div></div>`).join('')
+      : kosong('Tidak ada siswa yang perlu pendampingan khusus.', 'users')}
+      <div class="label-bagian" style="margin-top:18px">Tindak lanjut tertunda</div>${d.tlTertunda.length ? d.tlTertunda.map(t => `<div class="daftar-item"><div class="isi"><b>${e(t.judul)}</b>
         <div class="kecil teks-sek">${t.siswa ? e(t.siswa) + ' · ' : ''}Tenggat ${e(tglPendek(t.tenggat))}</div></div>
         ${t.terlambat ? lencana('Terlambat', 'merah') : lencanaStatus('status_tl', t.status)}</div>`).join('')
-      : kosong('Tidak ada tindak lanjut tertunda.', 'check'), { ikon: 'check', aksi: `<a onclick="navigasi('tindaklanjut')">Semua</a>` })}
-    ${kartu('Jurnal terbaru', d.jurnalTerbaru.length ? d.jurnalTerbaru.map(j => `<div class="daftar-item"><div class="isi"><b>${e(j.judul)}</b>
-        <div class="kecil teks-sek">${e(tglPendek(j.tanggal))} · ${e(j.jam_mulai)}–${e(j.jam_selesai)}</div></div>${lencana(j.kategori, 'polos')}</div>`).join('')
-      : kosong('Belum ada jurnal.', 'book'), { ikon: 'book', aksi: `<a onclick="navigasi('jurnal')">Buka jurnal</a>` })}
-  </div>
-  <div class="jarak">${kartu('Siswa perlu pendampingan', d.perluPendampingan.length ? d.perluPendampingan.map(p => `<div class="daftar-item"><div class="isi">
-      <a onclick="navigasi('siswa-profil',{id:'${e(p.id)}'})"><b>${e(p.nama)}</b></a> <span class="kecil teks-sek">${e(p.kelas)}</span></div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${p.alasan.map(a => lencana(a, /Alpa|menurun/.test(a) ? 'merah' : 'kuning')).join('')}</div></div>`).join('')
-    : kosong('Tidak ada siswa yang perlu pendampingan khusus.', 'users'), { ikon: 'alert', aksi: `<a onclick="navigasi('siswa',{perlu:true})">Lihat semua</a>` })}</div>`;
+      : kosong('Tidak ada tindak lanjut tertunda.', 'check')}`,
+      { ikon: 'alert', kelas: 'panel-hangat', aksi: `<a onclick="navigasi('siswa',{perlu:true})">Lihat siswa</a>` })}
+  </div>`;
   pasangHeroNotif(el, notif);
   $$('[data-pintas]', el).forEach(b => b.onclick = () => { const p = PINTASAN_HARIAN[Number(b.getAttribute('data-pintas'))]; navigasi(p[0], p[4] || {}); });
   if ($('#muat-contoh')) $('#muat-contoh').onclick = ev => muatContoh(ev.currentTarget);
@@ -4622,6 +4784,15 @@ function itemJadwal(j) {
   return `<div class="daftar-item"><div class="tgl"><b>${t.getUTCDate()}</b><span>${BULAN[t.getUTCMonth()].substring(0, 3)}</span></div>
     <div class="isi"><b>${e(j.agenda)}</b><div class="kecil teks-sek">${e(j.jam_mulai)} · ${e(lbl('jenis_jadwal', j.jenis))} · ${e(j.sasaran || '')}</div>
     <div class="kecil teks-sek">${e(j.tempat || '')}</div></div>${lencanaStatus('status_jadwal', j.status)}</div>`;
+}
+
+/** Rincian status tindak lanjut (warna status selalu bersama ikon dan label). */
+function statusTL(t) {
+  return `<div class="status-daftar">
+    <div><span style="color:var(--success)">${ik('check')}</span><span><b>${t.selesai}</b><span>Selesai</span></span></div>
+    <div><span style="color:var(--primary)">${ik('clock')}</span><span><b>${t.proses}</b><span>Dalam proses</span></span></div>
+    <div><span style="color:#B07A1C">${ik('info')}</span><span><b>${t.belum}</b><span>Belum dimulai</span></span></div>
+    <div><span style="color:var(--danger)">${ik('alert')}</span><span><b>${t.terlambat}</b><span>Terlambat</span></span></div></div>`;
 }
 
 /** Rasio penyelesaian kasus + status tindak lanjut (warna status selalu bersama ikon dan label). */

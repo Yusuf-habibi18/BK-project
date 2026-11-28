@@ -3,8 +3,16 @@
  * RuangBK — komponen UI yang dipakai ulang.
  * ========================================================= */
 
+/** Nama kelompok menu halaman aktif, untuk label kecil di atas judul. */
+function grupHalaman() {
+  const id = (typeof INDUK !== 'undefined' && INDUK[S.hal] !== undefined) ? INDUK[S.hal] : S.hal;
+  const g = (typeof MENU !== 'undefined') ? MENU.find(m => m.item.some(i => i.id === id)) : null;
+  return g ? g.grup : (S.hal === 'akun' ? 'Akun' : '');
+}
+
 function kepalaHal(judul, deskripsi, aksi) {
-  return `<div class="kepala-hal"><div class="judul"><h1>${e(judul)}</h1>${deskripsi ? `<p>${e(deskripsi)}</p>` : ''}</div>
+  const alis = grupHalaman();
+  return `<div class="kepala-hal"><div class="judul">${alis ? `<div class="alis">${e(alis)}</div>` : ''}<h1>${e(judul)}</h1>${deskripsi ? `<p>${e(deskripsi)}</p>` : ''}</div>
     ${aksi ? `<div class="aksi-baris">${aksi}</div>` : ''}</div>`;
 }
 
@@ -20,11 +28,39 @@ function kartu(judul, isi, opsi) {
     <div class="${opsi.tanpaPadding ? '' : 'kartu-isi'}">${isi}</div></section>`;
 }
 
-/** StatCard kaca: label, angka besar, ikon dalam latar bulat lembut. */
-function statCard(label, nilai, ikon, warna, catatan, catatanBahaya) {
-  return `<div class="stat"><div class="atas"><span class="label">${e(label)}</span><div class="ik ${warna || ''}">${ik(ikon)}</div></div>
+/**
+ * StatCard: label, angka besar, ikon beraksen.
+ * opsi.varian: putih|biru|cyan|teal|kuning|navy; opsi.tren: [angka] → sparkline; opsi.persen: 0–100 → batang mini.
+ */
+function statCard(label, nilai, ikon, warna, catatan, catatanBahaya, opsi) {
+  opsi = opsi || {};
+  const mini = opsi.tren ? `<div class="mini">${sparkline(opsi.tren, label)}</div>`
+    : (opsi.persen !== undefined ? `<div class="mini-bar" role="img" aria-label="${e(label)}: ${opsi.persen}%"><span style="width:${Math.max(0, Math.min(100, opsi.persen))}%"></span></div>` : '');
+  return `<div class="stat v-${opsi.varian || 'putih'}"><div class="atas"><span class="label">${e(label)}</span><div class="ik">${ik(ikon)}</div></div>
     <div class="nilai">${e(nilai)}</div>
-    ${catatan ? `<div class="catatan ${catatanBahaya ? 'bahaya' : ''}">${e(catatan)}</div>` : ''}</div>`;
+    ${catatan ? `<div class="catatan ${catatanBahaya ? 'bahaya' : ''}">${e(catatan)}</div>` : ''}${mini}</div>`;
+}
+
+/** Sparkline kecil (satu seri, tanpa sumbu) untuk kartu statistik. */
+function sparkline(data, label) {
+  const n = data.length;
+  if (n < 2) return '';
+  const maks = Math.max(1, ...data);
+  const x = i => (i / (n - 1)) * 100;
+  const y = v => 27 - (v / maks) * 23;
+  const garis = data.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
+  return `<svg viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label="Tren ${e(label)} 6 bulan: ${data.join(', ')}">
+    <path class="area-mini" d="${garis} L100 30 L0 30 Z"/><path class="garis-mini" d="${garis}" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+/** Cincin persentase (misalnya tindak lanjut selesai). */
+function cincin(persen, label) {
+  const r = 48, k = 2 * Math.PI * r, p = Math.max(0, Math.min(100, persen)) / 100 * k;
+  return `<svg class="cincin" viewBox="0 0 120 120" role="img" aria-label="${e(label)}: ${persen}%">
+    <circle class="jalur-c" cx="60" cy="60" r="${r}"/>
+    ${persen ? `<circle class="isi-c" cx="60" cy="60" r="${r}" stroke-dasharray="${p.toFixed(1)} ${(k - p).toFixed(1)}" transform="rotate(-90 60 60)"/>` : ''}
+    <text class="pusat-nilai" x="60" y="63" text-anchor="middle">${persen}%</text>
+    <text class="pusat-label" x="60" y="80" text-anchor="middle">${e(label)}</text></svg>`;
 }
 
 function kosong(pesan, ikon) {
@@ -201,6 +237,14 @@ function ilustrasiBK() {
 /** Bagian sambutan dengan pita aurora di belakangnya dan ilustrasi BK di kanan. */
 function heroSambutan(o) {
   return `<section class="hero">
+    <div class="hero-hias" aria-hidden="true"><svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">
+      <circle cx="430" cy="210" r="170" fill="none" stroke="#FFFFFF" stroke-opacity=".7" stroke-width="1.5"/>
+      <circle cx="430" cy="210" r="120" fill="#FFFFFF" fill-opacity=".35"/>
+      <circle cx="430" cy="210" r="225" fill="none" stroke="#3678E8" stroke-opacity=".08" stroke-width="1.5" stroke-dasharray="4 8"/>
+      <rect x="560" y="40" width="54" height="54" rx="16" fill="#65C8E8" fill-opacity=".22" transform="rotate(18 587 67)"/>
+      <circle cx="250" cy="360" r="26" fill="#42B9A4" fill-opacity=".14"/>
+      <circle cx="300" cy="70" r="7" fill="#3678E8" fill-opacity=".25"/>
+      <circle cx="590" cy="330" r="10" fill="#3678E8" fill-opacity=".18"/></svg></div>
     <div class="isi-hero">
       <span class="peran">${ik('sparkle', 'kecil')} ${e(o.peran)}</span>
       <h1>${e(o.sapa)}</h1>
@@ -230,10 +274,10 @@ function grafikGaris(data, satuan) {
   const garis = titik.map((t, i) => (i ? 'L' : 'M') + t[0].toFixed(2) + ' ' + t[1].toFixed(2)).join(' ');
   const area = garis + ` L${x(n - 1).toFixed(2)} 100 L${x(0).toFixed(2)} 100 Z`;
   const id = 'gg' + Math.random().toString(36).slice(2, 8);
-  return `<div class="garis-grafik" role="img" aria-label="${e(data.map(d => d.label + ': ' + d.nilai + ' ' + (satuan || '')).join(', '))}">
+  return `<div class="garis-grafik grafik-masuk" role="img" aria-label="${e(data.map(d => d.label + ': ' + d.nilai + ' ' + (satuan || '')).join(', '))}">
     <div class="plot">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2563EB" stop-opacity=".22"/><stop offset="1" stop-color="#67D5E8" stop-opacity="0"/></linearGradient></defs>
+        <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3678E8" stop-opacity=".24"/><stop offset="1" stop-color="#67D5E8" stop-opacity="0"/></linearGradient></defs>
         ${[1, 2, 3].map(k => `<line class="kisi" x1="0" x2="100" y1="${100 - k * 20.5}" y2="${100 - k * 20.5}" vector-effect="non-scaling-stroke"/>`).join('')}
         <line class="alas" x1="0" x2="100" y1="100" y2="100" vector-effect="non-scaling-stroke"/>
         <path d="${area}" fill="url(#${id})"/>
@@ -266,7 +310,7 @@ function grafikDonat(data, pusatLabel) {
     jalan += p;
     return s;
   }).join('');
-  return `<div class="donat"><svg viewBox="0 0 120 120" role="img" aria-label="${e(data.map(d => d.label + ' ' + d.nilai).join(', '))}">
+  return `<div class="donat grafik-masuk"><svg viewBox="0 0 120 120" role="img" aria-label="${e(data.map(d => d.label + ' ' + d.nilai).join(', '))}">
       <circle cx="60" cy="60" r="${r}" fill="none" stroke="rgba(226,232,242,.8)" stroke-width="16"/>${seg}
       <text class="pusat-nilai" x="60" y="62" text-anchor="middle">${total}</text>
       <text class="pusat-label" x="60" y="78" text-anchor="middle">${e(pusatLabel || 'total')}</text></svg>
