@@ -3,11 +3,6 @@
  * RuangBK (versi lengkap) — Dasbor & Analitik, Data Sekolah.
  * ========================================================= */
 
-function salamWaktu() {
-  const j = new Date().getHours();
-  return j < 11 ? 'Selamat pagi' : j < 15 ? 'Selamat siang' : j < 18 ? 'Selamat sore' : 'Selamat malam';
-}
-
 const PINTASAN_HARIAN = [
   ['absensi', 'absen', 'Isi absensi', 'w-teal'], ['kasus', 'folder', 'Catat kasus', 'w-merah', { baru: true }],
   ['jadwal', 'calendar', 'Buat jadwal', 'w-langit', { baru: true }], ['konseling-form', 'chat', 'Konseling individual', 'w-nila'],
@@ -37,7 +32,7 @@ HALAMAN.dashboard = async el => {
     : `Hari ini ada ${s.jadwalHariIni} jadwal konseling, ${s.tlTertunda} tindak lanjut tertunda, dan ${s.kasusAktif} kasus aktif.`;
 
   const pctTL = s.tlTotal ? Math.round(s.tlSelesai / s.tlTotal * 100) : 0;
-  el.innerHTML = heroSambutan({ peran: 'Guru BK', sapa: `${salamWaktu()}, ${namaGuruBK().split(/[ ,]/)[0]}`, info, notif: d.kosong ? null : notif, deskripsi: ringkasHari, aksi }) +
+  el.innerHTML = heroSambutan({ peran: 'Guru BK', sapa: 'Hello Buk Guru, siap menangani kasus hari ini?', info, notif: d.kosong ? null : notif, deskripsi: ringkasHari, aksi }) +
   (d.adaContoh ? `<div class="pemberitahuan kuning">${ik('info')}<div>Data contoh sedang aktif dan ditandai <b>contoh</b>.
     Hapus sekaligus lewat <a onclick="navigasi('sekolah',{tab:'contoh'})">Data Sekolah › Data contoh</a> sebelum memakai data asli.</div></div>` : '') +
   `<div class="stat-grid">
