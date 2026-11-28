@@ -1,0 +1,249 @@
+<script>
+/* =========================================================
+ * SIMBA BK (versi lengkap) — Program, Aksi & Laporan:
+ * Action Plan Kelas, Program BK Semester, Tindak Lanjut, Evaluasi & Laporan.
+ * ========================================================= */
+
+/* ==================== ACTION PLAN KELAS ==================== */
+HALAMAN.actionplan = el => halamanEntitas(el, {
+  tab: 'ActionPlan', label: 'action plan', judul: 'Action Plan Kelas', deskripsi: 'Rencana aksi per kelas: kebutuhan, tujuan, kegiatan, waktu, penanggung jawab, dan hasil.',
+  tombolTambah: 'Action plan baru', cari: r => refNama('kelas', r.kelas_id) + r.kebutuhan + r.kegiatan, namaBaris: () => 'Action plan ini',
+  urut: (a, b) => refNama('kelas', a.kelas_id).localeCompare(refNama('kelas', b.kelas_id)),
+  filter: [{ name: 'kelas_id', label: 'Semua kelas', opsi: () => opsiRef('kelas') }, { name: 'status', label: 'Semua status', opsi: () => opsiPilihan('status_aksi') }],
+  kolom: [
+    { label: 'Kelas & kebutuhan', utama: true, isi: r => `<b>${e(refNama('kelas', r.kelas_id))}${lencanaContoh(r)}</b><span>${e(r.kebutuhan)}</span>` },
+    { label: 'Kegiatan', isi: r => `<span class="kecil">${e(r.kegiatan)}</span>` },
+    { label: 'Waktu', isi: r => e(r.waktu || '—') },
+    { label: 'Penanggung jawab', isi: r => e(r.penanggung_jawab || '—') },
+    { label: 'Status', isi: r => lencanaStatus('status_aksi', r.status) }
+  ],
+  fields: [
+    { name: 'kelas_id', label: 'Kelas', tipe: 'ref', ref: 'kelas', wajib: true },
+    { name: 'status', label: 'Status', tipe: 'pilihan', opsi: () => opsiPilihan('status_aksi'), wajib: true, bawaan: 'rencana' },
+    { name: 'kebutuhan', label: 'Kebutuhan kelas', tipe: 'panjang', wajib: true, maks: 1000, penuh: true },
+    { name: 'tujuan', label: 'Tujuan', tipe: 'panjang', maks: 1000, penuh: true },
+    { name: 'kegiatan', label: 'Kegiatan', tipe: 'panjang', wajib: true, maks: 1500, penuh: true },
+    { name: 'waktu', label: 'Waktu pelaksanaan', maks: 80 },
+    { name: 'penanggung_jawab', label: 'Penanggung jawab', maks: 100 },
+    { name: 'hasil', label: 'Hasil', tipe: 'panjang', maks: 1500, penuh: true }
+  ]
+});
+
+/* ==================== PROGRAM BK SEMESTER ==================== */
+HALAMAN.program = el => halamanEntitas(el, {
+  tab: 'ProgramSemester', label: 'program', judul: 'Program BK Semester', deskripsi: 'Program per semester per bidang dan jenis layanan, beserta jadwal dan realisasinya.',
+  tombolTambah: 'Program baru', refSetelahSimpan: true, cari: r => r.kegiatan + r.sasaran, namaBaris: r => 'Program "' + r.kegiatan + '"',
+  urut: (a, b) => (a.bidang + a.kegiatan).localeCompare(b.bidang + b.kegiatan),
+  filter: [
+    { name: 'tahun_ajaran', label: 'Semua tahun ajaran', bawaan: S.ref.sekolah.tahun_ajaran, opsi: () => [...new Set([S.ref.sekolah.tahun_ajaran].concat(S.ref.program.map(p => p.tahun_ajaran)))].filter(Boolean).map(t => [t, 'TA ' + t]) },
+    { name: 'semester', label: 'Semua semester', bawaan: S.ref.sekolah.semester, opsi: () => opsiPilihan('semester') },
+    { name: 'bidang', label: 'Semua bidang', opsi: () => opsiPilihan('bidang') }
+  ],
+  ringkasan: rows => {
+    const c = k => rows.filter(r => r.status_realisasi === k).length;
+    const pct = rows.length ? Math.round((c('terlaksana') + c('sebagian') * 0.5) / rows.length * 100) : 0;
+    return `<div class="stat-grid">${statCard('Program', rows.length, 'flag', 'w-biru')}${statCard('Terlaksana', c('terlaksana'), 'check', 'w-teal')}
+      ${statCard('Sebagian', c('sebagian'), 'clock', 'w-langit')}${statCard('Capaian realisasi', pct + '%', 'trend', 'w-nila', c('belum') + ' belum dilaksanakan')}</div>`;
+  },
+  kolom: [
+    { label: 'Kegiatan', utama: true, isi: r => `<b>${e(r.kegiatan)}${lencanaContoh(r)}</b><span>${e(lbl('jenis_layanan', r.jenis_layanan))} · ${e(lbl('bidang', r.bidang))}</span>` },
+    { label: 'Sasaran', isi: r => e(r.sasaran || '—') },
+    { label: 'Bulan', isi: r => e(r.bulan || '—') },
+    { label: 'Semester', isi: r => e(r.semester + ' ' + r.tahun_ajaran) },
+    { label: 'Realisasi', isi: r => lencanaStatus('status_realisasi', r.status_realisasi) }
+  ],
+  fields: [
+    { name: 'tahun_ajaran', label: 'Tahun ajaran', wajib: true, maks: 9, bawaan: () => S.ref.sekolah.tahun_ajaran },
+    { name: 'semester', label: 'Semester', tipe: 'pilihan', opsi: () => opsiPilihan('semester'), wajib: true, bawaan: () => S.ref.sekolah.semester },
+    { name: 'bidang', label: 'Bidang', tipe: 'pilihan', opsi: () => opsiPilihan('bidang'), wajib: true },
+    { name: 'jenis_layanan', label: 'Jenis layanan', tipe: 'pilihan', opsi: () => opsiPilihan('jenis_layanan'), wajib: true },
+    { name: 'kegiatan', label: 'Kegiatan', wajib: true, maks: 200, penuh: true },
+    { name: 'sasaran', label: 'Sasaran', maks: 150 },
+    { name: 'bulan', label: 'Bulan pelaksanaan', maks: 80, placeholder: 'Contoh: Oktober–November' },
+    { name: 'status_realisasi', label: 'Status realisasi', tipe: 'pilihan', opsi: () => opsiPilihan('status_realisasi'), wajib: true, bawaan: 'belum' }
+  ]
+});
+
+/* ==================== TINDAK LANJUT ==================== */
+async function formTL(nilai, selesai) {
+  nilai = Object.assign({}, nilai || {});
+  let konseling = [], asesmen = [];
+  try { [konseling, asesmen] = await Promise.all([api('konseling.daftar'), api('asesmen.hasil')]); } catch (err) { return galat(err); }
+  if (nilai.sumber && nilai.sumber_id) nilai['sid_' + nilai.sumber] = nilai.sumber_id;
+  const fields = [
+    { name: 'sumber', label: 'Sumber', tipe: 'pilihan', opsi: () => opsiPilihan('sumber_tl'), wajib: true, bawaan: 'kasus' },
+    { name: 'sid_kasus', label: 'Kasus', tipe: 'ref', ref: 'kasus', penuh: true, tampil: d => d.sumber === 'kasus' },
+    { name: 'sid_konseling', label: 'Sesi konseling', tipe: 'pilihan', opsi: konseling.map(x => [x.id, `${x.kode} · ${x.siswa} (${tglPendek(x.tanggal)})`]), penuh: true, tampil: d => d.sumber === 'konseling' },
+    { name: 'sid_kelompok', label: 'Bimbingan kelompok', tipe: 'ref', ref: 'kelompok', penuh: true, tampil: d => d.sumber === 'kelompok' },
+    { name: 'sid_asesmen', label: 'Hasil asesmen', tipe: 'pilihan', opsi: asesmen.map(h => [h.id, `${h.siswa} · ${h.template} (${tglPendek(h.tanggal)})`]), penuh: true, tampil: d => d.sumber === 'asesmen' },
+    { name: 'judul', label: 'Judul tindak lanjut', wajib: true, maks: 200, penuh: true },
+    { name: 'tenggat', label: 'Tenggat', tipe: 'tanggal', wajib: true, bawaan: () => tambahHari(hariIni(), 7) },
+    { name: 'status', label: 'Status', tipe: 'pilihan', opsi: () => opsiPilihan('status_tl'), wajib: true, bawaan: 'belum' }
+  ];
+  dialogForm({
+    judul: nilai.id ? 'Ubah tindak lanjut' : 'Tindak lanjut baru', fields, nilai,
+    simpan: data => {
+      data.sumber_id = data['sid_' + data.sumber] || '';
+      ['kasus', 'konseling', 'kelompok', 'asesmen'].forEach(k => delete data['sid_' + k]);
+      if (!data.sumber_id) throw new Error('Pilih data sumber tindak lanjut.');
+      if (nilai.siswa_id && !data.siswa_id) data.siswa_id = nilai.siswa_id;
+      return simpanEntitas('TindakLanjut', data);
+    },
+    pesanSukses: 'Tindak lanjut tersimpan.', selesai
+  });
+}
+
+HALAMAN.tindaklanjut = async (el, p) => {
+  let data = await api('tl.daftar');
+  let tab = p.tab || 'tertunda';
+  const tabs = [['tertunda', 'Tertunda', t => ['belum', 'proses'].includes(t.status)], ['terlambat', 'Terlambat', t => t.terlambat],
+    ['selesai', 'Selesai', t => t.status === 'selesai'], ['semua', 'Semua', () => true]];
+  el.innerHTML = kepalaHal('Tindak Lanjut', 'Tindak lanjut dari kasus, konseling, bimbingan kelompok, atau asesmen.', `<button class="tombol" id="tambah-tl">${ik('plus')} Tindak lanjut baru</button>`) +
+    `<div class="tab-bar" id="tab-tl"></div><div id="daftar-tl"></div>`;
+  const segarkan = async () => { data = await api('tl.daftar'); gambar(); };
+  function gambar() {
+    $('#tab-tl').innerHTML = tabs.map(t => `<button data-t="${t[0]}" class="${t[0] === tab ? 'aktif' : ''}">${t[1]} <span class="n">${data.filter(t[2]).length}</span></button>`).join('');
+    $$('[data-t]', el).forEach(b => b.onclick = () => { tab = b.getAttribute('data-t'); gambar(); });
+    const rows = data.filter(tabs.find(t => t[0] === tab)[2]);
+    $('#daftar-tl').innerHTML = rows.length ? rows.map(t => `<div class="kartu-item ${t.terlambat ? 'terlambat' : ''}">
+      <div class="baris-atas"><h3>${e(t.judul)}${lencanaContoh(t)}</h3>${t.terlambat ? lencana('Terlambat', 'merah') : lencanaStatus('status_tl', t.status)}</div>
+      <div class="meta"><span>${e(lbl('sumber_tl', t.sumber))}: ${e(t.sumber_label)}</span>${t.siswa ? `<span>${ik('user', 'kecil')} ${e(t.siswa)} · ${e(t.kelas)}</span>` : ''}
+        <span>${ik('calendar', 'kecil')} Tenggat ${e(tglPendek(t.tenggat))}</span>${t.selesai_pada ? `<span>Selesai ${e(tglPendek(t.selesai_pada))}</span>` : ''}</div>
+      <div class="aksi-baris">
+        ${t.status === 'belum' ? `<button class="tombol sekunder kecil" data-tl="${e(t.id)}" data-st="proses">Mulai proses</button>` : ''}
+        ${['belum', 'proses'].includes(t.status) ? `<button class="tombol sukses kecil" data-tl="${e(t.id)}" data-st="selesai">${ik('check', 'kecil')} Tandai selesai</button>
+          <button class="tombol hantu kecil" data-tl="${e(t.id)}" data-st="batal">Batalkan</button>` : `<button class="tombol hantu kecil" data-tl="${e(t.id)}" data-st="proses">Buka kembali</button>`}
+        <button class="tombol hantu kecil" data-ubah="${e(t.id)}">${ik('edit', 'kecil')} Ubah</button>
+        <button class="tombol hantu kecil ikon-saja" data-hapus="${e(t.id)}" aria-label="Hapus">${ik('trash', 'kecil')}</button></div></div>`).join('')
+      : kartu('', kosong('Tidak ada tindak lanjut di sini.', 'check'));
+    $$('[data-tl]', el).forEach(b => b.onclick = async () => {
+      try { await denganMuat(b, () => api('tl.status', { id: b.getAttribute('data-tl'), status: b.getAttribute('data-st') })); toast('Status tindak lanjut diperbarui.', 'sukses'); segarkan(); }
+      catch (err) { galat(err); }
+    });
+    $$('[data-ubah]', el).forEach(b => b.onclick = () => formTL(data.find(t => t.id === b.getAttribute('data-ubah')), segarkan));
+    $$('[data-hapus]', el).forEach(b => b.onclick = async () => { if (await hapusEntitas('TindakLanjut', b.getAttribute('data-hapus'), 'Tindak lanjut ini')) segarkan(); });
+  }
+  $('#tambah-tl').onclick = () => formTL(null, segarkan);
+  gambar();
+};
+
+/* ==================== EVALUASI & LAPORAN ==================== */
+function periodeLaporan(jenis, nilai) {
+  const sk = S.ref.sekolah;
+  if (jenis === 'bulanan') { const m = (nilai || hariIni().substring(0, 7)) + '-01'; return { mulai: m, selesai: akhirBulan(m) }; }
+  if (jenis === 'semester') return { mulai: sk.semester_mulai || S.ref.semester.mulai, selesai: sk.semester_selesai || S.ref.semester.selesai };
+  const th = Number(String(sk.tahun_ajaran || '').substring(0, 4)) || Number(hariIni().substring(0, 4));
+  return { mulai: th + '-07-01', selesai: (th + 1) + '-06-30' };
+}
+
+function renderDokumen(d, nomor) {
+  const sk = S.ref.sekolah;
+  return `<div class="dokumen">
+    <div class="kop"><h2>${e(sk.nama_sekolah)}</h2><div class="kecil">Layanan Bimbingan dan Konseling${sk.npsn ? ' · NPSN ' + e(sk.npsn) : ''}</div></div>
+    <h3 class="jdl">${e(d.judul)}</h3>
+    <div class="sub">Nomor: ${nomor ? e(nomor) : '<i>draf — belum bernomor</i>'}<br>${e(d.filterTeks)}</div>
+    <div class="ringkas-grid">${d.ringkasan.map(r => `<div><b>${e(r.nilai)}</b><span>${e(r.label)}</span></div>`).join('')}</div>
+    ${d.tabel.map(t => `<h4>${e(t.judul)}</h4>${t.baris.length ? `<div class="tabel-bungkus"><table>
+      <tr>${t.kolom.map(k => `<th>${e(k)}</th>`).join('')}</tr>
+      ${t.baris.map((b, i) => `<tr class="${t.barisTotal && i === t.baris.length - 1 ? 'total' : ''}">${b.map(c => `<td>${e(c)}</td>`).join('')}</tr>`).join('')}
+    </table></div>` : '<p class="teks-sek kecil">Tidak ada data pada periode ini.</p>'}`).join('')}
+    <p class="kecil teks-sek">Dibuat ${e(tglPanjang(d.dibuatPada))} pukul ${e(d.dibuatPada.substring(11, 16))} WIB. Laporan ini tidak memuat isi catatan konseling.</p>
+    <div class="ttd"><div>Mengetahui,<br>Kepala Sekolah<div class="spasi"></div><b>${e(sk.kepala_sekolah || '.............................')}</b></div>
+      <div>${e(sk.kota || 'Padang')}, ${e(tglPanjang(hariIni()))}<br>Guru BK<div class="spasi"></div><b>${e(sk.nama_guru_bk || '.............................')}</b></div></div>
+  </div>`;
+}
+
+HALAMAN.laporan = async (el, p) => {
+  el.innerHTML = kepalaHal('Evaluasi & Laporan', 'Laporan bulanan, semester, dan tahunan dari data tersimpan; evaluasi program dan layanan.') +
+    `<div class="tab-bar"><button data-tab="laporan">Buat laporan</button><button data-tab="evaluasi">Evaluasi program</button><button data-tab="arsip">Arsip bernomor</button></div><div id="isi-laporan"></div>`;
+  const isi = $('#isi-laporan');
+  const st = { data: null, filter: null, nomor: '' };
+
+  function tabLaporan() {
+    isi.innerHTML = `<div class="laporan-tata">${kartu('Pengaturan laporan', `<form id="form-laporan" novalidate>
+      <div class="label">Jenis laporan</div><div class="pilih-jenis">
+        ${[['bulanan', 'Rekap kegiatan dan layanan dalam satu bulan.'], ['semester', 'Rekap semester aktif beserta realisasi program.'], ['tahunan', 'Rekap satu tahun ajaran (Juli–Juni).']].map((j, i) =>
+          `<label><input type="radio" name="jenis" value="${j[0]}" ${i ? '' : 'checked'}><div><b>${e(lbl('jenis_laporan', j[0]))}</b><span>${e(j[1])}</span></div></label>`).join('')}</div>
+      <div class="form-grid" style="margin-top:16px">
+        <div class="bidang penuh" id="blok-bulan"><label for="f-bulan">Bulan</label><input class="input" type="month" id="f-bulan" value="${e(hariIni().substring(0, 7))}"></div>
+        ${fld('Dari', inp('mulai', '', { type: 'date', wajib: true }), { untuk: 'f-mulai' })}
+        ${fld('Sampai', inp('selesai', '', { type: 'date', wajib: true }), { untuk: 'f-selesai' })}</div>
+      <button class="tombol" style="width:100%;margin-top:18px" id="tombol-pratinjau">${ik('eye')} Tampilkan pratinjau</button></form>`, { ikon: 'sliders' })}
+      <div id="pratinjau">${kartu('', kosong('Pilih jenis dan periode laporan, lalu tekan "Tampilkan pratinjau".', 'file'))}</div></div>`;
+    const f = $('#form-laporan');
+    const atur = () => {
+      const jenis = dataForm(f).jenis;
+      $('#blok-bulan').classList.toggle('sembunyi', jenis !== 'bulanan');
+      const r = periodeLaporan(jenis, $('#f-bulan').value);
+      $('#f-mulai').value = r.mulai; $('#f-selesai').value = r.selesai;
+    };
+    $$('input[name=jenis]', f).forEach(r => r.onchange = atur);
+    $('#f-bulan').onchange = atur;
+    atur();
+    f.onsubmit = async ev => {
+      ev.preventDefault();
+      const d = dataForm(f);
+      const filter = { jenis: d.jenis, mulai: d.mulai, selesai: d.selesai };
+      try { st.data = await denganMuat($('#tombol-pratinjau'), () => api('laporan.pratinjau', filter)); st.filter = filter; st.nomor = ''; gambarPratinjau(); } catch (err) { galat(err); }
+    };
+  }
+
+  function gambarPratinjau() {
+    const w = $('#pratinjau');
+    w.innerHTML = `<div class="kartu"><div class="kartu-kepala"><h2>${ik('file')} Pratinjau</h2><div class="aksi-baris">
+      <button class="tombol" id="btn-pdf" ${st.nomor ? 'disabled' : ''}>${ik('download')} ${st.nomor ? 'Sudah bernomor' : 'Beri nomor & PDF'}</button>
+      <button class="tombol sekunder" id="btn-excel">${ik('download')} Excel</button><button class="tombol sekunder" id="btn-cetak">${ik('printer')} Cetak</button></div></div>
+      ${renderDokumen(st.data, st.nomor)}</div>`;
+    $('#btn-pdf').onclick = async ev => {
+      try { const r = await denganMuat(ev.currentTarget, () => api('laporan.simpanPdf', st.filter)); st.nomor = r.nomor; unduhBerkas(r); toast(`Laporan ${r.nomor} tersimpan di arsip.`, 'sukses'); gambarPratinjau(); }
+      catch (err) { galat(err); }
+    };
+    $('#btn-excel').onclick = async ev => { try { unduhBerkas(await denganMuat(ev.currentTarget, () => api('laporan.excel', Object.assign({ nomor: st.nomor }, st.filter)))); toast('Berkas Excel diunduh.', 'sukses'); } catch (err) { galat(err); } };
+    $('#btn-cetak').onclick = async ev => { try { await denganMuat(ev.currentTarget, () => api('laporan.cetak', st.filter)); cetakHtml(renderDokumen(st.data, st.nomor)); } catch (err) { galat(err); } };
+    if (window.innerWidth <= 1100) w.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function tabEvaluasi() {
+    halamanEntitas(isi, {
+      tab: 'Evaluasi', label: 'evaluasi', judul: 'Evaluasi program dan layanan', deskripsi: 'Indikator, hasil, kendala, dan rekomendasi per program.',
+      tombolTambah: 'Evaluasi baru', cari: r => r.indikator + r.hasil + refNama('program', r.program_id), namaBaris: () => 'Evaluasi ini',
+      urut: (a, b) => b.dibuat_pada.localeCompare(a.dibuat_pada),
+      kolom: [
+        { label: 'Program & indikator', utama: true, isi: r => `<b>${e(refNama('program', r.program_id) || 'Layanan umum')}${lencanaContoh(r)}</b><span>${e(r.indikator)}</span>` },
+        { label: 'Periode', isi: r => e(r.periode) },
+        { label: 'Hasil', isi: r => `<span class="kecil">${e(r.hasil)}</span>` },
+        { label: 'Rekomendasi', isi: r => `<span class="kecil">${e(r.rekomendasi || '—')}</span>` }
+      ],
+      fields: [
+        { name: 'program_id', label: 'Program BK', tipe: 'ref', ref: 'program', penuh: true },
+        { name: 'periode', label: 'Periode', wajib: true, maks: 40, placeholder: 'Contoh: Oktober 2026' },
+        { name: 'indikator', label: 'Indikator keberhasilan', wajib: true, maks: 300, penuh: true },
+        { name: 'hasil', label: 'Hasil evaluasi', tipe: 'panjang', wajib: true, maks: 2000, penuh: true },
+        { name: 'kendala', label: 'Kendala', tipe: 'panjang', maks: 1500, penuh: true },
+        { name: 'rekomendasi', label: 'Rekomendasi', tipe: 'panjang', maks: 1500, penuh: true }
+      ]
+    });
+  }
+
+  async function tabArsip() {
+    isi.innerHTML = '<div class="memuat-hal"><div class="pemutar"></div></div>';
+    try {
+      const data = await api('laporan.arsip');
+      isi.innerHTML = kartu('', tabel([
+        { label: 'Nomor', utama: true, isi: l => `<b>${e(l.nomor)}</b><span>${e(l.judul)}</span>` },
+        { label: 'Periode', isi: l => `${e(tglPendek(l.periode_mulai))} – ${e(tglPendek(l.periode_selesai))}` },
+        { label: 'Dibuat', isi: l => e(waktuLog(l.dibuat_pada)) },
+        { label: '', kelas: 'aksi', isi: l => `<button class="tombol sekunder kecil" data-unduh="${e(l.id)}">${ik('download', 'kecil')} PDF</button>` }
+      ], data, { kosong: 'Belum ada laporan bernomor. Laporan bernomor tersimpan sebagai PDF dan tidak berubah walau data diperbarui.', ikonKosong: 'file' }), { tanpaPadding: true });
+      $$('[data-unduh]', isi).forEach(b => b.onclick = async () => { try { unduhBerkas(await denganMuat(b, () => api('laporan.unduh', { id: b.getAttribute('data-unduh') }))); } catch (err) { galat(err); } });
+    } catch (err) { isi.innerHTML = blokGalat(err.message); }
+  }
+
+  const bukaTab = t => {
+    $$('[data-tab]', el).forEach(b => b.classList.toggle('aktif', b.getAttribute('data-tab') === t));
+    ({ laporan: tabLaporan, evaluasi: tabEvaluasi, arsip: tabArsip })[t]();
+  };
+  $$('[data-tab]', el).forEach(b => b.onclick = () => bukaTab(b.getAttribute('data-tab')));
+  bukaTab(p.tab || 'laporan');
+};
+</script>

@@ -11,20 +11,30 @@ function galat_(pesan, kode) {
 }
 
 var PILIHAN = {
-  peran: ['admin', 'kepala_bk', 'guru_bk', 'wali_kelas'],
   tingkat: ['X', 'XI', 'XII'],
   semester: ['Ganjil', 'Genap'],
   jenis_kelamin: ['L', 'P'],
   status_siswa: ['aktif', 'lulus', 'pindah', 'keluar'],
   bidang: ['pribadi', 'sosial', 'belajar', 'karier'],
-  urgensi: ['rendah', 'sedang', 'tinggi'],
-  status_rujukan: ['diajukan', 'diterima', 'dijadwalkan', 'selesai', 'ditolak'],
-  jenis_sesi: ['panggilan', 'rujukan', 'sukarela', 'lanjutan'],
-  status_sesi: ['dijadwalkan', 'selesai', 'dibatalkan'],
+  status_absen: ['H', 'S', 'I', 'A'],
+  sumber_kasus: ['guru', 'wali_kelas', 'orang_tua', 'siswa', 'pengamatan'],
+  tingkat_kasus: ['ringan', 'sedang', 'berat'],
+  status_kasus: ['baru', 'ditangani', 'selesai', 'dirujuk'],
+  jenis_jadwal: ['individual', 'kelompok', 'klasikal'],
+  status_jadwal: ['terjadwal', 'berlangsung', 'selesai', 'batal'],
+  tipe_butir: ['ya_tidak', 'skala'],
+  kondisi: ['meningkat', 'tetap', 'menurun'],
+  jenis_konseling: ['panggilan', 'sukarela', 'lanjutan', 'dari_kasus'],
+  status_konseling: ['dijadwalkan', 'selesai', 'dibatalkan'],
+  kehadiran: ['hadir', 'izin', 'sakit', 'alpa'],
+  status_aksi: ['rencana', 'berjalan', 'selesai', 'batal'],
+  jenis_layanan: ['layanan_dasar', 'peminatan', 'responsif', 'dukungan_sistem'],
+  status_realisasi: ['belum', 'terlaksana', 'sebagian', 'tidak_terlaksana'],
+  sumber_tl: ['kasus', 'konseling', 'kelompok', 'asesmen'],
   status_tl: ['belum', 'proses', 'selesai', 'batal'],
-  kategori_jurnal: ['Konseling Individual', 'Konseling Kelompok', 'Bimbingan Klasikal', 'Konsultasi', 'Home Visit',
-    'Asesmen Siswa', 'Penyusunan Program', 'Evaluasi Program', 'Administrasi BK', 'Kegiatan Lainnya'],
-  jenis_laporan: ['konseling', 'jurnal', 'layanan', 'tindak_lanjut', 'rujukan', 'siswa']
+  kategori_jurnal: ['Konseling Individual', 'Bimbingan Kelompok', 'Bimbingan Klasikal', 'Konsultasi', 'Asesmen Siswa',
+    'Penanganan Kasus', 'Penyusunan Program', 'Evaluasi Program', 'Administrasi BK', 'Kegiatan Lainnya'],
+  jenis_laporan: ['bulanan', 'semester', 'tahunan']
 };
 
 function tanggalValid_(s) {

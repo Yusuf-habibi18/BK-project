@@ -1,14 +1,13 @@
 /**
- * SIMBA BK — Sistem Informasi Manajemen Bimbingan dan Konseling
+ * SIMBA BK — Sistem Informasi Manajemen Bimbingan dan Konseling (versi lengkap)
  * SMK SMTI Padang
  *
- * Titik masuk aplikasi web. Fungsi global TANPA garis bawah dapat dipanggil siapa pun
- * yang membuka aplikasi lewat google.script.run, karena itu hanya `api` yang terbuka
- * untuk browser dan semua aksi melewati pemeriksaan di dalamnya.
+ * Satu pengguna: guru BK pemilik. Deploy aplikasi web dengan
+ * "Jalankan sebagai: pengguna yang mengakses" dan "Akses: hanya saya".
+ * Browser hanya memanggil api(aksi, data); semua aksi melewati pastikanPemilikApp_().
  */
 
-var BERKAS_JS = ['JsInti', 'JsKomponen', 'JsHalamanUtama', 'JsHalamanKonseling', 'JsHalamanLaporan',
-  'JsHalamanPengaturan'];
+var BERKAS_JS = ['JsInti', 'JsKomponen', 'JsHalamanUtama', 'JsHalamanMaster', 'JsHalamanLayanan', 'JsHalamanProgram'];
 
 function doGet() {
   var t = HtmlService.createTemplateFromFile('Index');
@@ -20,74 +19,79 @@ function doGet() {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
 }
 
-/* ---------- Router: satu-satunya pintu data ---------- */
+/* ---------- Router ---------- */
 
 function daftarAksi_() {
   return {
-    'auth.mulai':        { publik: true, fn: function (token) { return authMulai_(token); } },
-    'auth.masuk':        { publik: true, fn: function (token, d) { return authMasuk_(d); } },
-    'auth.keluar':       { fn: authKeluar_ },
-    'auth.gantiSandi':   { tulis: true, fn: authGantiSandi_ },
+    'awal':               { fn: awal_ },
+    'dashboard':          { fn: dashboard_ },
 
-    'referensi':         { fn: referensi_ },
-    'dashboard':         { fn: dashboard_ },
-    'notifikasi':        { fn: notifikasi_ },
+    'data.daftar':        { fn: dataDaftar_ },
+    'data.simpan':        { tulis: true, fn: dataSimpan_ },
+    'data.hapus':         { tulis: true, fn: dataHapus_ },
 
-    'siswa.daftar':      { fn: siswaDaftar_ },
-    'siswa.profil':      { fn: siswaProfil_ },
-    'siswa.simpan':      { tulis: true, fn: siswaSimpan_ },
-    'siswa.hapus':       { tulis: true, fn: siswaHapus_ },
-    'siswa.impor':       { tulis: true, fn: siswaImpor_ },
+    'sekolah.data':       { fn: sekolahData_ },
+    'sekolah.simpan':     { tulis: true, fn: sekolahSimpan_ },
+    'jurusan.simpan':     { tulis: true, fn: jurusanSimpan_ },
+    'contoh.muat':        { tulis: true, fn: contohMuat_ },
+    'contoh.hapus':       { tulis: true, fn: contohHapus_ },
+    'log.daftar':         { fn: logDaftar_ },
+    'cadangan.jalankan':  { tulis: true, fn: cadanganJalankan_ },
+    'cadangan.jadwal':    { tulis: true, fn: cadanganJadwal_ },
 
-    'rujukan.daftar':    { fn: rujukanDaftar_ },
-    'rujukan.ajukan':    { tulis: true, fn: rujukanAjukan_ },
-    'rujukan.tanggapi':  { tulis: true, fn: rujukanTanggapi_ },
-    'rujukan.tarik':     { tulis: true, fn: rujukanTarik_ },
+    'siswa.daftar':       { fn: siswaDaftar_ },
+    'siswa.profil':       { fn: siswaProfil_ },
+    'siswa.simpan':       { tulis: true, fn: siswaSimpan_ },
+    'siswa.hapus':        { tulis: true, fn: siswaHapus_ },
+    'siswa.impor':        { tulis: true, fn: siswaImpor_ },
 
-    'sesi.daftar':       { fn: sesiDaftar_ },
-    'sesi.detail':       { fn: sesiDetail_ },
-    'sesi.simpan':       { tulis: true, fn: sesiSimpan_ },
-    'sesi.hapus':        { tulis: true, fn: sesiHapus_ },
-    'catatan.baca':      { tulis: true, fn: catatanBaca_ },
-    'izin.beri':         { tulis: true, fn: izinBeri_ },
-    'izin.cabut':        { tulis: true, fn: izinCabut_ },
+    'absensi.kelas':      { fn: absensiKelas_ },
+    'absensi.simpan':     { tulis: true, fn: absensiSimpan_ },
+    'absensi.rekap':      { fn: absensiRekap_ },
+    'absensi.arsip':      { tulis: true, fn: absensiArsip_ },
 
-    'tl.daftar':         { fn: tlDaftar_ },
-    'tl.simpan':         { tulis: true, fn: tlSimpan_ },
-    'tl.status':         { tulis: true, fn: tlStatus_ },
+    'kasus.daftar':       { fn: kasusDaftar_ },
+    'kasus.detail':       { fn: kasusDetail_ },
 
-    'jurnal.daftar':     { fn: jurnalDaftar_ },
-    'jurnal.simpan':     { tulis: true, fn: jurnalSimpan_ },
-    'jurnal.hapus':      { tulis: true, fn: jurnalHapus_ },
+    'konseling.daftar':   { fn: konselingDaftar_ },
+    'konseling.detail':   { fn: konselingDetail_ },
+    'konseling.simpan':   { tulis: true, fn: konselingSimpan_ },
+    'konseling.hapus':    { tulis: true, fn: konselingHapus_ },
+    'catatan.baca':       { tulis: true, fn: catatanBaca_ },
 
-    'laporan.pratinjau': { fn: laporanPratinjau_ },
-    'laporan.simpanPdf': { tulis: true, fn: laporanSimpanPdf_ },
-    'laporan.excel':     { tulis: true, fn: laporanExcel_ },
-    'laporan.cetak':     { tulis: true, fn: laporanCatatCetak_ },
-    'laporan.arsip':     { fn: laporanArsip_ },
-    'laporan.unduh':     { tulis: true, fn: laporanUnduh_ },
+    'kelompok.daftar':    { fn: kelompokDaftar_ },
+    'kelompok.detail':    { fn: kelompokDetail_ },
+    'kelompok.simpan':    { tulis: true, fn: kelompokSimpan_ },
+    'kelompok.hapus':     { tulis: true, fn: kelompokHapus_ },
 
-    'pengaturan.data':   { fn: pengaturanData_ },
-    'profil.simpan':     { tulis: true, fn: profilSimpan_ },
-    'pengguna.simpan':   { tulis: true, fn: penggunaSimpan_ },
-    'kelas.simpan':      { tulis: true, fn: kelasSimpan_ },
-    'kelas.hapus':       { tulis: true, fn: kelasHapus_ },
-    'ta.simpan':         { tulis: true, fn: taSimpan_ },
-    'ta.hapus':          { tulis: true, fn: taHapus_ },
-    'jurusan.simpan':    { tulis: true, fn: jurusanSimpan_ },
-    'log.daftar':        { fn: logDaftar_ },
-    'cadangan.jalankan': { tulis: true, fn: cadanganJalankanAdmin_ },
-    'cadangan.jadwal':   { tulis: true, fn: cadanganJadwalAdmin_ }
+    'asesmen.templates':  { fn: asesmenTemplateDaftar_ },
+    'asesmen.template':   { fn: asesmenTemplate_ },
+    'asesmen.simpanHasil':{ tulis: true, fn: asesmenSimpanHasil_ },
+    'asesmen.hasil':      { fn: asesmenHasilDaftar_ },
+    'asesmen.hapusHasil': { tulis: true, fn: asesmenHapusHasil_ },
+    'asesmen.analisis':   { fn: asesmenAnalisis_ },
+
+    'jurnal.daftar':      { fn: jurnalDaftar_ },
+    'tl.daftar':          { fn: tlDaftar_ },
+    'tl.status':          { tulis: true, fn: tlStatus_ },
+    'lampiran.unggah':    { tulis: true, fn: lampiranUnggah_ },
+    'lampiran.unduh':     { fn: lampiranUnduh_ },
+
+    'laporan.pratinjau':  { fn: laporanPratinjau_ },
+    'laporan.simpanPdf':  { tulis: true, fn: laporanSimpanPdf_ },
+    'laporan.excel':      { tulis: true, fn: laporanExcel_ },
+    'laporan.cetak':      { tulis: true, fn: laporanCatatCetak_ },
+    'laporan.arsip':      { fn: laporanArsip_ },
+    'laporan.unduh':      { tulis: true, fn: laporanUnduh_ }
   };
 }
 
 /**
  * Satu-satunya fungsi yang dipanggil dari browser.
- * @param {string} token token sesi dari auth.mulai / auth.masuk
  * @param {string} aksi nama aksi, mis. 'siswa.daftar'
  * @param {Object} data parameter aksi
  */
-function api(token, aksi, data) {
+function api(aksi, data) {
   resetCacheReq_();
   try {
     if (typeof aksi !== 'string') throw galat_('Aksi tidak valid.');
@@ -96,8 +100,7 @@ function api(token, aksi, data) {
     var def = daftar[aksi];
     data = (data && typeof data === 'object') ? data : {};
     var jalan = function () {
-      if (def.publik) return def.fn(token, data);
-      var ctx = autentikasi_(token);
+      var ctx = pastikanPemilikApp_();
       return def.fn(ctx, data);
     };
     var hasil = def.tulis ? dgnKunci_(jalan) : jalan();
@@ -105,82 +108,70 @@ function api(token, aksi, data) {
   } catch (e) {
     if (e && e.pengguna) return { ok: false, pesan: e.message, kode: e.kode || '' };
     console.error('api ' + aksi + ': ' + (e && e.stack ? e.stack : e));
-    return { ok: false, pesan: 'Terjadi kesalahan di server. Coba lagi atau hubungi admin.', kode: 'SERVER' };
+    return { ok: false, pesan: 'Terjadi kesalahan di server. Coba lagi.', kode: 'SERVER' };
   }
 }
 
-/* ---------- Data referensi (pilihan formulir) ---------- */
-
-function referensi_(ctx) {
-  var ta = aktif_('TahunAjaran').filter(function (t) { return t.aktif === 'TRUE'; })[0] || null;
-  var staf = [];
-  if (ctx.peran !== 'wali_kelas') {
-    staf = aktif_('Pengguna').filter(penggunaAktif_).map(function (u) {
-      return { id: u.id, nama: u.nama, peran: u.peran };
-    });
-  }
+/** Data awal untuk tampilan: profil sekolah, pilihan, dan daftar ringkas untuk formulir. */
+function awal_(ctx) {
+  var ringkas = function (tab, kolom) {
+    return aktif_(tab).map(function (r) { var o = { id: r.id }; kolom.forEach(function (k) { o[k] = r[k]; }); return o; });
+  };
   return {
-    pengguna: publikPengguna_(wajibAda_('Pengguna', ctx.id, 'Pengguna')),
-    izin: IZIN[ctx.peran] || [],
-    kelas: aktif_('Kelas').map(function (k) {
-      return { id: k.id, nama: k.nama, tingkat: k.tingkat, jurusan: k.jurusan, wali_kelas_id: k.wali_kelas_id };
-    }).sort(function (a, b) { return a.nama.localeCompare(b.nama); }),
+    email: ctx.email,
+    sekolah: profilLengkap_(),
     jurusan: daftarJurusan_(),
-    staf: staf,
-    tahunAjaran: ta ? { id: ta.id, nama: ta.nama, semester: ta.semester, mulai: ta.mulai, selesai: ta.selesai } : null,
-    sekolah: ambilSetelan_('nama_sekolah', 'SMK SMTI Padang'),
+    pilihan: PILIHAN,
     hariIni: hariIni_(),
-    pilihan: PILIHAN
+    semester: semesterAktif_(),
+    kelas: ringkas('Kelas', ['nama', 'tingkat', 'jurusan', 'wali_kelas_id']).sort(function (a, b) { return a.nama.localeCompare(b.nama); }),
+    guru: ringkas('Guru', ['nama', 'jabatan']).sort(function (a, b) { return a.nama.localeCompare(b.nama); }),
+    siswa: ringkas('Siswa', ['nama', 'nis', 'kelas_id', 'status']).sort(function (a, b) { return a.nama.localeCompare(b.nama); }),
+    kasus: ringkas('Kasus', ['kode', 'judul', 'siswa_id', 'status']),
+    kelompok: ringkas('Kelompok', ['nama', 'tanggal']),
+    program: ringkas('ProgramSemester', ['kegiatan', 'tahun_ajaran', 'semester']),
+    template: ringkas('TemplateAsesmen', ['nama'])
   };
 }
 
-function daftarJurusan_() {
-  try { return JSON.parse(ambilSetelan_('daftar_jurusan', '[]')) || []; } catch (e) { return []; }
-}
-
-/* ---------- Penyiapan & menu spreadsheet (khusus pemilik) ---------- */
+/* ---------- Penyiapan & menu spreadsheet ---------- */
 
 function pastikanPemilik_() {
   var aktif = '', efektif = '';
   try { aktif = Session.getActiveUser().getEmail(); } catch (e) { /* kosong */ }
   try { efektif = Session.getEffectiveUser().getEmail(); } catch (e) { /* kosong */ }
   if (!aktif || aktif !== efektif) throw new Error('Hanya pemilik spreadsheet yang dapat menjalankan fungsi ini.');
+  var pemilik = emailPemilik_();
+  if (pemilik && aktif.toLowerCase() !== pemilik) throw new Error('Hanya guru BK pemilik yang dapat menjalankan fungsi ini.');
 }
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('SIMBA BK')
     .addItem('Siapkan / perbarui struktur data', 'siapkanSimba')
-    .addItem('Atur ulang kata sandi pengguna…', 'menuResetSandi')
     .addSeparator()
     .addItem('Buat cadangan sekarang', 'menuCadangan')
     .addItem('Aktifkan cadangan mingguan', 'menuJadwalCadangan')
     .addToUi();
 }
 
-/** Membuat 13 tab, pengaturan awal, folder Drive, dan akun admin pertama. Aman dijalankan ulang. */
+/** Membuat 23 tab, pengaturan awal, dan folder Drive. Aman dijalankan ulang. */
 function siapkanSimba() {
   pastikanPemilik_();
   resetCacheReq_();
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var props = PropertiesService.getScriptProperties();
   if (ss) props.setProperty('SPREADSHEET_ID', ss.getId());
+  if (!props.getProperty('EMAIL_PEMILIK')) props.setProperty('EMAIL_PEMILIK', Session.getEffectiveUser().getEmail().toLowerCase());
   ss = ss_();
   var pesan = [];
-
   Object.keys(SKEMA).forEach(function (tab) {
     var kol = kolom_(tab);
     var sh = ss.getSheetByName(tab);
-    if (!sh) {
-      sh = ss.insertSheet(tab);
-      pesan.push('Tab ' + tab + ' dibuat.');
-    }
+    if (!sh) { sh = ss.insertSheet(tab); pesan.push('Tab ' + tab + ' dibuat.'); }
     var lastCol = Math.max(sh.getLastColumn(), 1);
     var head = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(String).filter(function (h) { return h; });
     var kurang = kol.filter(function (k) { return head.indexOf(k) < 0; });
-    if (kurang.length) {
-      sh.getRange(1, head.length + 1, 1, kurang.length).setValues([kurang]);
-      if (head.length) pesan.push('Kolom baru di ' + tab + ': ' + kurang.join(', '));
-    }
+    if (kurang.length) sh.getRange(1, head.length + 1, 1, kurang.length).setValues([kurang]);
     var n = head.length + kurang.length;
     sh.getRange(1, 1, 1, n).setFontWeight('bold').setBackground('#E8F2FA');
     sh.setFrozenRows(1);
@@ -191,34 +182,21 @@ function siapkanSimba() {
     if (s && s.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(s);
   });
   resetCacheReq_();
-
+  var h = hariIni_(), ganjil = Number(h.substring(5, 7)) >= 7, th = Number(h.substring(0, 4));
   var bawaan = {
-    nama_sekolah: 'SMK SMTI Padang', alamat_sekolah: '', kota: 'Padang', kepala_sekolah: '',
-    nip_kepala_sekolah: '', koordinator_bk: '', nip_koordinator_bk: '',
-    daftar_jurusan: '[]', izinkan_login_sandi: 'FALSE', nomor_laporan_terakhir: ''
+    nama_sekolah: 'SMK SMTI Padang', npsn: '', alamat_sekolah: '', kota: 'Padang', kepala_sekolah: '', nip_kepala_sekolah: '',
+    nama_guru_bk: '', nip_guru_bk: '', tahun_ajaran: ganjil ? th + '/' + (th + 1) : (th - 1) + '/' + th,
+    semester: ganjil ? 'Ganjil' : 'Genap', semester_mulai: ganjil ? th + '-07-14' : th + '-01-06',
+    semester_selesai: ganjil ? th + '-12-19' : th + '-06-20', batas_alpa: '3', daftar_jurusan: '[]', nomor_laporan_terakhir: '',
+    kunci_contoh: '[]'
   };
-  var ada = aktif_('Pengaturan').map(function (r) { return r.kunci; });
+  var ada = aktif_('Sekolah').map(function (r) { return r.kunci; });
   Object.keys(bawaan).forEach(function (k) { if (ada.indexOf(k) < 0) simpanSetelan_(k, bawaan[k]); });
-
   folder_('FOLDER_LAPORAN', 'SIMBA BK - Laporan (rahasia)');
   folder_('FOLDER_CADANGAN', 'SIMBA BK - Cadangan (rahasia)');
-  lada_();
-
-  var sandiAwal = '';
-  if (aktif_('Pengguna').length === 0) {
-    sandiAwal = sandiAcak_();
-    var s = setelSandi_(sandiAwal);
-    tambah_('Pengguna', {
-      email: Session.getEffectiveUser().getEmail().toLowerCase(), username: 'admin', nama: 'Administrator',
-      nip: '', peran: 'admin', aktif: 'TRUE', hash_sandi: s.hash_sandi, garam: s.garam
-    });
-    pesan.push('Akun admin pertama dibuat untuk ' + Session.getEffectiveUser().getEmail() +
-      ' (username: admin, kata sandi: ' + sandiAwal + '). Simpan kata sandi ini, lalu ganti di menu Akun Saya.');
-  }
+  folder_('FOLDER_LAMPIRAN', 'SIMBA BK - Lampiran Modul (rahasia)');
   var hasil = pesan.length ? pesan.join('\n') : 'Struktur data sudah lengkap.';
-  try { SpreadsheetApp.getUi().alert('SIMBA BK', hasil, SpreadsheetApp.getUi().ButtonSet.OK); } catch (e) {
-    Logger.log(hasil);
-  }
+  try { SpreadsheetApp.getUi().alert('SIMBA BK', hasil, SpreadsheetApp.getUi().ButtonSet.OK); } catch (e) { Logger.log(hasil); }
   return hasil;
 }
 
@@ -233,30 +211,6 @@ function folder_(prop, nama) {
   return baru;
 }
 
-function sandiAcak_() {
-  var huruf = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-  var hex = Utilities.getUuid().replace(/-/g, '');
-  var s = '';
-  for (var i = 0; i < 12; i++) s += huruf.charAt(parseInt(hex.substr(i * 2, 2), 16) % huruf.length);
-  return s;
-}
-
-/** Pengaturan ulang sandi hanya oleh pemilik spreadsheet, supaya admin tidak bisa menyamar sebagai guru BK. */
-function menuResetSandi() {
-  pastikanPemilik_();
-  resetCacheReq_();
-  var ui = SpreadsheetApp.getUi();
-  var r = ui.prompt('Atur ulang kata sandi', 'Masukkan username pengguna:', ui.ButtonSet.OK_CANCEL);
-  if (r.getSelectedButton() !== ui.Button.OK) return;
-  var username = r.getResponseText().trim().toLowerCase();
-  var u = aktif_('Pengguna').filter(function (x) { return String(x.username).toLowerCase() === username; })[0];
-  if (!u) { ui.alert('Username tidak ditemukan.'); return; }
-  var sandi = sandiAcak_();
-  ubah_('Pengguna', u.id, setelSandi_(sandi));
-  log_({ id: u.id }, 'reset_sandi', 'Pengguna', u.id, 'Oleh pemilik spreadsheet');
-  ui.alert('Kata sandi baru untuk ' + u.nama + ': ' + sandi + '\nBerikan secara langsung dan minta pengguna menggantinya.');
-}
-
 /* ---------- Cadangan ---------- */
 
 function buatCadangan_() {
@@ -264,16 +218,15 @@ function buatCadangan_() {
   var nama = 'SIMBA BK Cadangan ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HHmm');
   var file = DriveApp.getFileById(ss_().getId()).makeCopy(nama, folder);
   PropertiesService.getScriptProperties().setProperty('CADANGAN_TERAKHIR', sekarangIso_());
-  // Simpan 12 cadangan terbaru.
   var semua = [];
   var it = folder.getFiles();
-  while (it.hasNext()) semua.push(it.next());
+  while (it.hasNext()) { var f = it.next(); if (f.getName().indexOf('SIMBA BK Cadangan') === 0) semua.push(f); }
   semua.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
   semua.slice(12).forEach(function (f) { f.setTrashed(true); });
   return { nama: nama, id: file.getId() };
 }
 
-/** Dipanggil trigger mingguan. Dibatasi agar tidak bisa dipicu berulang. */
+/** Dipanggil trigger mingguan. Dibatasi agar tidak berulang. */
 function jalankanCadangan() {
   resetCacheReq_();
   var terakhir = PropertiesService.getScriptProperties().getProperty('CADANGAN_TERAKHIR') || '';
@@ -281,16 +234,13 @@ function jalankanCadangan() {
     return 'Cadangan terakhir masih baru (' + terakhir + ').';
   }
   var c = buatCadangan_();
-  log_({ id: '' }, 'cadangan', '', c.id, 'Otomatis mingguan');
+  log_('cadangan', '', c.id, 'Otomatis mingguan');
   return c.nama;
 }
 
 function pasangTriggerCadangan_() {
   var ada = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'jalankanCadangan'; });
-  if (!ada) {
-    ScriptApp.newTrigger('jalankanCadangan').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(1)
-      .everyWeeks(1).create();
-  }
+  if (!ada) ScriptApp.newTrigger('jalankanCadangan').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(1).everyWeeks(1).create();
   return !ada;
 }
 
@@ -298,31 +248,28 @@ function menuCadangan() {
   pastikanPemilik_();
   resetCacheReq_();
   var c = buatCadangan_();
-  log_({ id: '' }, 'cadangan', '', c.id, 'Manual oleh pemilik');
+  log_('cadangan', '', c.id, 'Manual dari menu');
   SpreadsheetApp.getUi().alert('Cadangan dibuat: ' + c.nama);
 }
 
 function menuJadwalCadangan() {
   pastikanPemilik_();
   var baru = pasangTriggerCadangan_();
-  SpreadsheetApp.getUi().alert(baru ? 'Cadangan mingguan aktif (setiap Minggu pukul 01.00).'
-    : 'Cadangan mingguan sudah aktif.');
+  SpreadsheetApp.getUi().alert(baru ? 'Cadangan mingguan aktif (setiap Minggu pukul 01.00).' : 'Cadangan mingguan sudah aktif.');
 }
 
-function cadanganJalankanAdmin_(ctx) {
-  wajibPeran_(ctx, 'pengaturan');
+function cadanganJalankan_() {
   var terakhir = PropertiesService.getScriptProperties().getProperty('CADANGAN_TERAKHIR') || '';
   if (terakhir && terakhir > Utilities.formatDate(new Date(Date.now() - 10 * 60000), TZ, "yyyy-MM-dd'T'HH:mm:ss")) {
     throw galat_('Cadangan baru saja dibuat. Tunggu 10 menit sebelum membuat lagi.');
   }
   var c = buatCadangan_();
-  log_(ctx, 'cadangan', '', c.id, 'Manual oleh admin');
+  log_('cadangan', '', c.id, 'Manual dari aplikasi');
   return { nama: c.nama, terakhir: sekarangIso_() };
 }
 
-function cadanganJadwalAdmin_(ctx) {
-  wajibPeran_(ctx, 'pengaturan');
+function cadanganJadwal_() {
   var baru = pasangTriggerCadangan_();
-  log_(ctx, 'cadangan_jadwal', '', '', baru ? 'Trigger dipasang' : 'Sudah aktif');
+  log_('cadangan_jadwal', '', '', baru ? 'Trigger dipasang' : 'Sudah aktif');
   return { aktif: true, baru: baru };
 }

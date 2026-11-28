@@ -1,262 +1,148 @@
 /**
- * SIMBA BK — F-08 Laporan.
+ * SIMBA BK (versi lengkap) — F-17 Evaluasi & Laporan: laporan bulanan, semester, tahunan.
  * Pratinjau, PDF, dan Excel dibangun dari satu fungsi data (laporanData_) sehingga angkanya selalu sama.
- * Laporan tidak pernah membaca tab CatatanRahasia.
+ * Laporan tidak pernah membaca tab CatatanKonseling.
  */
 
-var JUDUL_LAPORAN = {
-  konseling: 'Rekap Konseling Individual',
-  jurnal: 'Jurnal Kegiatan BK',
-  layanan: 'Rekap Layanan BK',
-  tindak_lanjut: 'Laporan Tindak Lanjut',
-  rujukan: 'Laporan Rujukan',
-  siswa: 'Rekap Data Siswa'
-};
-
-var LABEL_PERAN = { admin: 'Admin Sekolah', kepala_bk: 'Koordinator BK', guru_bk: 'Guru BK', wali_kelas: 'Wali Kelas' };
+var JUDUL_LAPORAN = { bulanan: 'Laporan Bulanan Layanan BK', semester: 'Laporan Semester Layanan BK', tahunan: 'Laporan Tahunan Layanan BK' };
 
 function formatDurasi_(menit) {
   var j = Math.floor(menit / 60), m = menit % 60;
-  return (j ? j + ' jam ' : '') + (m || !j ? m + ' menit' : '').trim();
+  return ((j ? j + ' jam ' : '') + (m || !j ? m + ' menit' : '')).trim();
 }
 
 function kapital_(s) { return s ? String(s).charAt(0).toUpperCase() + String(s).substring(1).replace(/_/g, ' ') : ''; }
 
-/** Validasi jenis & filter sesuai hak akses. Guru BK selalu dibatasi ke datanya sendiri. */
-function filterLaporan_(ctx, d) {
+function filterLaporan_(d) {
   var jenis = String(d.jenis || '');
   if (PILIHAN.jenis_laporan.indexOf(jenis) < 0) throw galat_('Jenis laporan tidak valid.');
-  if (jenis === 'siswa') wajibPeran_(ctx, 'laporan.siswa');
-  else wajibPeran_(ctx, 'laporan.bk');
   var p = periode_(d);
-  var guru = '';
-  if (ctx.peran === 'guru_bk') guru = ctx.id;
-  else if (ctx.peran === 'kepala_bk' && d.guru_id) {
-    var g = cariId_('Pengguna', String(d.guru_id));
-    if (!g || g.peran !== 'guru_bk') throw galat_('Guru BK tidak valid.');
-    guru = g.id;
-  }
-  var kelas = '';
-  if (d.kelas_id) kelas = wajibAda_('Kelas', String(d.kelas_id), 'Kelas').id;
-  return { jenis: jenis, mulai: p.mulai, selesai: p.selesai, guru_id: guru, kelas_id: kelas };
+  return { jenis: jenis, mulai: p.mulai, selesai: p.selesai };
 }
 
-function laporanData_(ctx, d) {
-  var f = filterLaporan_(ctx, d);
-  var siswaPeta = petaId_('Siswa'), kelasPeta = petaId_('Kelas'), user = petaId_('Pengguna');
-  var diKelas = function (siswaId) { return !f.kelas_id || ((siswaPeta[siswaId] || {}).kelas_id === f.kelas_id); };
-  var namaSiswa = function (id) { return (siswaPeta[id] || {}).nama || ''; };
-  var namaKelas = function (id) { return (kelasPeta[(siswaPeta[id] || {}).kelas_id] || {}).nama || ''; };
-  var filterTeks = [];
-  if (f.jenis !== 'siswa') filterTeks.push('Periode ' + formatTanggalId_(f.mulai) + ' – ' + formatTanggalId_(f.selesai));
-  if (f.guru_id) filterTeks.push('Guru BK: ' + namaPengguna_(user, f.guru_id));
-  if (f.kelas_id) filterTeks.push('Kelas: ' + kelasPeta[f.kelas_id].nama);
+function laporanData_(d) {
+  var f = filterLaporan_(d);
+  var dalam = function (t) { return dalamRentang_(t, f.mulai, f.selesai); };
+  var siswaPeta = petaId_('Siswa'), kelasPeta = petaId_('Kelas');
+  var kasus = aktif_('Kasus');
+  var kasusP = kasus.filter(function (k) { return dalam(k.tanggal); });
+  var kasusSelesaiP = kasus.filter(function (k) { return k.status === 'selesai' && dalam(k.selesai_pada); });
+  var konselingP = aktif_('Konseling').filter(function (x) { return dalam(x.tanggal) && x.status !== 'dibatalkan'; });
+  var kelompokP = aktif_('Kelompok').filter(function (g) { return dalam(g.tanggal); });
+  var pesertaP = aktif_('AnggotaKelompok').filter(function (a) { return kelompokP.some(function (g) { return g.id === a.kelompok_id; }); });
+  var klasikalP = aktif_('ModulKlasikal').filter(function (m) { return dalam(m.tanggal_pelaksanaan); });
+  var asesmenP = aktif_('HasilAsesmen').filter(function (h) { return dalam(h.tanggal); });
+  var jurnalP = aktif_('Jurnal').filter(function (j) { return dalam(j.tanggal); });
+  var menitJurnal = jurnalP.reduce(function (s, j) { return s + durasiMenit_(j.jam_mulai, j.jam_selesai); }, 0);
+  var tlP = aktif_('TindakLanjut').filter(function (t) { return dalam(t.tenggat); });
+  var absenP = aktif_('Absensi').filter(function (a) { return dalam(a.tanggal); });
+  var hitungAbsen = hitung_(absenP, function (a) { return a.status; });
+  var persenHadir = absenP.length ? Math.round((hitungAbsen.H || 0) / absenP.length * 100) + '%' : '—';
+  var progresP = aktif_('Progres').filter(function (p) { return dalam(p.dibuat_pada.substring(0, 10)); });
+
   var data = {
-    jenis: f.jenis, judul: JUDUL_LAPORAN[f.jenis], filter: f, filterTeks: filterTeks.join(' · ') || 'Semua data',
-    ringkasan: [], tabel: []
+    jenis: f.jenis, judul: JUDUL_LAPORAN[f.jenis], filter: f,
+    filterTeks: 'Periode ' + formatTanggalId_(f.mulai) + ' – ' + formatTanggalId_(f.selesai),
+    ringkasan: [
+      { label: 'Kasus baru', nilai: kasusP.length },
+      { label: 'Kasus selesai', nilai: kasusSelesaiP.length },
+      { label: 'Konseling individual', nilai: konselingP.length },
+      { label: 'Bimbingan kelompok', nilai: kelompokP.length },
+      { label: 'Layanan klasikal', nilai: klasikalP.length },
+      { label: 'Asesmen diisi', nilai: asesmenP.length },
+      { label: 'Kegiatan jurnal', nilai: jurnalP.length },
+      { label: 'Kehadiran siswa', nilai: persenHadir }
+    ],
+    tabel: []
   };
 
-  var sesiAll = aktif_('Sesi').filter(function (x) {
-    return (!f.guru_id || x.konselor_id === f.guru_id) && diKelas(x.siswa_id);
-  });
-  var sesiP = sesiAll.filter(function (x) { return dalamRentang_(x.tanggal, f.mulai, f.selesai); });
-  var jurnalP = aktif_('Jurnal').filter(function (j) {
-    return dalamRentang_(j.tanggal, f.mulai, f.selesai) && (!f.guru_id || j.guru_id === f.guru_id) &&
-      (!f.kelas_id || (j.siswa_id && diKelas(j.siswa_id)));
-  });
-  var sesiPeta = petaId_('Sesi');
-  var tlFilter = function (t) {
-    var x = sesiPeta[t.sesi_id] || {};
-    return (!f.guru_id || x.konselor_id === f.guru_id || t.penanggung_jawab_id === f.guru_id) && diKelas(t.siswa_id);
-  };
-  var rujukanP = aktif_('Rujukan').filter(function (r) {
-    return dalamRentang_(r.tanggal, f.mulai, f.selesai) && (!f.guru_id || r.guru_bk_id === f.guru_id) && diKelas(r.siswa_id);
-  });
-
-  if (f.jenis === 'konseling') {
-    var unik = {};
-    sesiP.forEach(function (x) { unik[x.siswa_id] = 1; });
-    var st = hitung_(sesiP, function (x) { return x.status; });
-    data.ringkasan = [
-      { label: 'Jumlah sesi', nilai: sesiP.length },
-      { label: 'Siswa dilayani', nilai: Object.keys(unik).length },
-      { label: 'Selesai', nilai: st.selesai || 0 },
-      { label: 'Dijadwalkan', nilai: st.dijadwalkan || 0 },
-      { label: 'Dibatalkan', nilai: st.dibatalkan || 0 }
-    ];
-    data.tabel.push({
-      judul: 'Sesi per bidang layanan', kolom: ['Bidang', 'Jumlah sesi'],
-      baris: PILIHAN.bidang.map(function (b) {
-        return [kapital_(b), sesiP.filter(function (x) { return x.bidang === b; }).length];
-      })
-    });
-    data.tabel.push({
-      judul: 'Daftar sesi konseling',
-      kolom: ['No', 'Kode', 'Tanggal', 'Jam', 'Siswa', 'Kelas', 'Jenis', 'Bidang', 'Status', 'Konselor'],
-      baris: sesiP.sort(function (a, b) { return (a.tanggal + a.jam_mulai).localeCompare(b.tanggal + b.jam_mulai); })
-        .map(function (x, i) {
-          return [i + 1, x.kode, x.tanggal, x.jam_mulai + (x.jam_selesai ? '–' + x.jam_selesai : ''), namaSiswa(x.siswa_id),
-            namaKelas(x.siswa_id), kapital_(x.jenis), kapital_(x.bidang), kapital_(x.status),
-            namaPengguna_(user, x.konselor_id)];
-        })
-    });
-  } else if (f.jenis === 'jurnal') {
-    var total = jurnalP.reduce(function (s, j) { return s + durasiMenit_(j.jam_mulai, j.jam_selesai); }, 0);
-    var hari = {};
-    jurnalP.forEach(function (j) { hari[j.tanggal] = 1; });
-    data.ringkasan = [
-      { label: 'Jumlah kegiatan', nilai: jurnalP.length },
-      { label: 'Total durasi', nilai: formatDurasi_(total) },
-      { label: 'Hari aktif tercatat', nilai: Object.keys(hari).length }
-    ];
-    data.tabel.push({
-      judul: 'Rekap per kategori', kolom: ['Kategori', 'Jumlah kegiatan', 'Durasi'],
-      baris: PILIHAN.kategori_jurnal.map(function (k) {
-        var js = jurnalP.filter(function (j) { return j.kategori === k; });
-        return [k, js.length, formatDurasi_(js.reduce(function (s, j) { return s + durasiMenit_(j.jam_mulai, j.jam_selesai); }, 0))];
-      }).filter(function (r) { return r[1] > 0; })
-    });
-    data.tabel.push({
-      judul: 'Rincian kegiatan',
-      kolom: ['No', 'Tanggal', 'Jam', 'Kategori', 'Kegiatan', 'Uraian', 'Hasil', 'Guru BK'],
-      baris: jurnalP.sort(function (a, b) { return (a.tanggal + a.jam_mulai).localeCompare(b.tanggal + b.jam_mulai); })
-        .map(function (j, i) {
-          var sesi = j.sesi_id ? sesiPeta[j.sesi_id] : null;
-          return [i + 1, j.tanggal, j.jam_mulai + '–' + j.jam_selesai, j.kategori,
-            j.judul + (sesi && sesi.dihapus !== 'TRUE' ? ' (sesi ' + sesi.kode + ')' : ''), j.uraian, j.hasil,
-            namaPengguna_(user, j.guru_id)];
-        })
-    });
-  } else if (f.jenis === 'layanan') {
-    var bulan = [];
-    var cur = f.mulai.substring(0, 7);
-    while (cur <= f.selesai.substring(0, 7) && bulan.length < 24) {
-      bulan.push(cur);
-      cur = tambahHari_(akhirBulan_(cur + '-01'), 1).substring(0, 7);
-    }
-    var tlAll = aktif_('TindakLanjut').filter(tlFilter);
-    var baris = bulan.map(function (m) {
-      var s = sesiP.filter(function (x) { return x.tanggal.substring(0, 7) === m && x.status !== 'dibatalkan'; });
-      var u = {};
-      s.forEach(function (x) { u[x.siswa_id] = 1; });
-      var j = jurnalP.filter(function (x) { return x.tanggal.substring(0, 7) === m; });
-      var tlDibuat = tlAll.filter(function (t) {
-        return t.dibuat_pada.substring(0, 7) === m && dalamRentang_(t.dibuat_pada.substring(0, 10), f.mulai, f.selesai);
-      });
-      var tlSelesai = tlAll.filter(function (t) {
-        return t.status === 'selesai' && t.selesai_pada.substring(0, 7) === m && dalamRentang_(t.selesai_pada, f.mulai, f.selesai);
-      });
-      return [BULAN_ID[Number(m.substring(5)) - 1] + ' ' + m.substring(0, 4), s.length, Object.keys(u).length,
-        rujukanP.filter(function (r) { return r.tanggal.substring(0, 7) === m; }).length, tlDibuat.length,
-        tlSelesai.length, j.length,
-        formatDurasi_(j.reduce(function (a, x) { return a + durasiMenit_(x.jam_mulai, x.jam_selesai); }, 0))];
-    });
-    var jml = function (i) { return baris.reduce(function (a, r) { return a + r[i]; }, 0); };
-    var unikAll = {};
-    sesiP.forEach(function (x) { if (x.status !== 'dibatalkan') unikAll[x.siswa_id] = 1; });
-    var totalMenit = jurnalP.reduce(function (a, x) { return a + durasiMenit_(x.jam_mulai, x.jam_selesai); }, 0);
-    data.ringkasan = [
-      { label: 'Sesi konseling', nilai: jml(1) },
-      { label: 'Siswa dilayani', nilai: Object.keys(unikAll).length },
-      { label: 'Rujukan masuk', nilai: jml(3) },
-      { label: 'Tindak lanjut selesai', nilai: jml(5) },
-      { label: 'Kegiatan jurnal', nilai: jml(6) }
-    ];
-    baris.push(['Jumlah', jml(1), Object.keys(unikAll).length, jml(3), jml(4), jml(5), jml(6), formatDurasi_(totalMenit)]);
-    data.tabel.push({
-      judul: 'Rekap per bulan',
-      kolom: ['Bulan', 'Sesi konseling', 'Siswa dilayani', 'Rujukan masuk', 'TL dibuat', 'TL selesai',
-        'Kegiatan jurnal', 'Durasi kegiatan'],
-      baris: baris, barisTotal: true
-    });
-    data.tabel.push({
-      judul: 'Sesi per bidang layanan', kolom: ['Bidang', 'Jumlah sesi'],
-      baris: PILIHAN.bidang.map(function (b) {
-        return [kapital_(b), sesiP.filter(function (x) { return x.bidang === b && x.status !== 'dibatalkan'; }).length];
-      })
-    });
-    if (ctx.peran === 'kepala_bk' && !f.guru_id) {
-      data.tabel.push({
-        judul: 'Rekap per guru BK', kolom: ['Guru BK', 'Sesi konseling', 'Kegiatan jurnal', 'Durasi kegiatan'],
-        baris: aktif_('Pengguna').filter(function (u) { return u.peran === 'guru_bk'; }).map(function (u) {
-          var jj = jurnalP.filter(function (x) { return x.guru_id === u.id; });
-          return [u.nama, sesiP.filter(function (x) { return x.konselor_id === u.id && x.status !== 'dibatalkan'; }).length,
-            jj.length, formatDurasi_(jj.reduce(function (a, x) { return a + durasiMenit_(x.jam_mulai, x.jam_selesai); }, 0))];
-        })
-      });
-    }
-  } else if (f.jenis === 'tindak_lanjut') {
-    var tl = aktif_('TindakLanjut').filter(function (t) { return tlFilter(t) && dalamRentang_(t.tenggat, f.mulai, f.selesai); });
-    var c = hitung_(tl, function (t) { return t.status; });
-    data.ringkasan = [
-      { label: 'Jumlah tindak lanjut', nilai: tl.length },
-      { label: 'Selesai', nilai: c.selesai || 0 },
-      { label: 'Dalam proses', nilai: c.proses || 0 },
-      { label: 'Belum dimulai', nilai: c.belum || 0 },
-      { label: 'Terlambat', nilai: tl.filter(terlambat_).length }
-    ];
-    data.tabel.push({
-      judul: 'Daftar tindak lanjut',
-      kolom: ['No', 'Tindak lanjut', 'Siswa', 'Kelas', 'Sesi', 'Penanggung jawab', 'Tenggat', 'Status', 'Keterangan'],
-      baris: tl.sort(function (a, b) { return a.tenggat.localeCompare(b.tenggat); }).map(function (t, i) {
-        var ket = t.status === 'selesai' ? 'Selesai ' + t.selesai_pada + (t.selesai_pada > t.tenggat ? ' (lewat tenggat)' : '')
-          : (terlambat_(t) ? 'Terlambat' : '');
-        return [i + 1, t.judul, namaSiswa(t.siswa_id), namaKelas(t.siswa_id), (sesiPeta[t.sesi_id] || {}).kode || '',
-          namaPengguna_(user, t.penanggung_jawab_id), t.tenggat, kapital_(t.status), ket];
-      })
-    });
-  } else if (f.jenis === 'rujukan') {
-    var cr = hitung_(rujukanP, function (r) { return r.status; });
-    data.ringkasan = PILIHAN.status_rujukan.map(function (s) { return { label: kapital_(s), nilai: cr[s] || 0 }; });
-    data.ringkasan.unshift({ label: 'Jumlah rujukan', nilai: rujukanP.length });
-    data.tabel.push({
-      judul: 'Daftar rujukan',
-      kolom: ['No', 'Tanggal', 'Siswa', 'Kelas', 'Pengaju', 'Bidang', 'Urgensi', 'Status', 'Guru BK', 'Sesi'],
-      baris: rujukanP.sort(function (a, b) { return a.tanggal.localeCompare(b.tanggal); }).map(function (r, i) {
-        var s = r.sesi_id ? sesiPeta[r.sesi_id] : null;
-        return [i + 1, r.tanggal, namaSiswa(r.siswa_id), namaKelas(r.siswa_id), namaPengguna_(user, r.pengaju_id),
-          kapital_(r.bidang), kapital_(r.urgensi), kapital_(r.status), namaPengguna_(user, r.guru_bk_id),
-          s && s.dihapus !== 'TRUE' ? s.kode : ''];
-      })
-    });
-  } else if (f.jenis === 'siswa') {
-    var siswa = aktif_('Siswa').filter(function (s) { return !f.kelas_id || s.kelas_id === f.kelas_id; });
-    var cs = hitung_(siswa, function (s) { return s.status; });
-    data.ringkasan = [{ label: 'Jumlah siswa', nilai: siswa.length }].concat(PILIHAN.status_siswa.map(function (s) {
-      return { label: kapital_(s), nilai: cs[s] || 0 };
-    }));
-    var kelasList = aktif_('Kelas').filter(function (k) { return !f.kelas_id || k.id === f.kelas_id; })
-      .sort(function (a, b) { return a.nama.localeCompare(b.nama); });
-    data.tabel.push({
-      judul: 'Rekap per kelas (siswa aktif)', kolom: ['Kelas', 'Jurusan', 'Laki-laki', 'Perempuan', 'Jumlah'],
-      baris: kelasList.map(function (k) {
-        var sk = siswa.filter(function (s) { return s.kelas_id === k.id && s.status === 'aktif'; });
-        var l = sk.filter(function (s) { return s.jenis_kelamin === 'L'; }).length;
-        return [k.nama, k.jurusan, l, sk.length - l, sk.length];
-      })
-    });
-    data.tabel.push({
-      judul: 'Daftar siswa', kolom: ['No', 'NIS', 'NISN', 'Nama', 'L/P', 'Kelas', 'Jurusan', 'Status', 'Guru BK'],
-      baris: siswa.sort(function (a, b) { return (namaKelas(a.id) + a.nama).localeCompare(namaKelas(b.id) + b.nama); })
-        .map(function (s, i) {
-          var k = kelasPeta[s.kelas_id] || {};
-          return [i + 1, s.nis, s.nisn, s.nama, s.jenis_kelamin, k.nama || '', k.jurusan || '', kapital_(s.status),
-            namaPengguna_(user, s.guru_bk_id)];
-        })
-    });
+  // 1. Rekap per bulan
+  var bulan = [], cur = f.mulai.substring(0, 7);
+  while (cur <= f.selesai.substring(0, 7) && bulan.length < 24) {
+    bulan.push(cur);
+    cur = tambahHari_(akhirBulan_(cur + '-01'), 1).substring(0, 7);
   }
+  var diBulan = function (arr, kol, m) { return arr.filter(function (x) { return String(x[kol]).substring(0, 7) === m; }).length; };
+  var baris = bulan.map(function (m) {
+    return [BULAN_ID[Number(m.substring(5)) - 1] + ' ' + m.substring(0, 4), diBulan(kasusP, 'tanggal', m), diBulan(kasusSelesaiP, 'selesai_pada', m),
+      diBulan(konselingP, 'tanggal', m), diBulan(kelompokP, 'tanggal', m), diBulan(klasikalP, 'tanggal_pelaksanaan', m),
+      diBulan(jurnalP, 'tanggal', m), diBulan(tlP.filter(function (t) { return t.status === 'selesai'; }), 'selesai_pada', m)];
+  });
+  var jml = function (i) { return baris.reduce(function (a, r) { return a + r[i]; }, 0); };
+  baris.push(['Jumlah', jml(1), jml(2), jml(3), jml(4), jml(5), jml(6), jml(7)]);
+  data.tabel.push({ judul: 'Rekap layanan per bulan', barisTotal: true,
+    kolom: ['Bulan', 'Kasus baru', 'Kasus selesai', 'Konseling individual', 'Bimbingan kelompok', 'Layanan klasikal', 'Kegiatan jurnal', 'Tindak lanjut selesai'],
+    baris: baris });
+
+  // 2. Kasus per bidang dan tingkat
+  data.tabel.push({ judul: 'Kasus per bidang dan tingkat', kolom: ['Bidang', 'Ringan', 'Sedang', 'Berat', 'Jumlah'],
+    baris: PILIHAN.bidang.map(function (b) {
+      var kb = kasusP.filter(function (k) { return k.bidang === b; });
+      var t = function (x) { return kb.filter(function (k) { return k.tingkat === x; }).length; };
+      return [kapital_(b), t('ringan'), t('sedang'), t('berat'), kb.length];
+    }) });
+
+  // 3. Daftar kasus (data administratif saja)
+  data.tabel.push({ judul: 'Daftar kasus', kolom: ['No', 'Kode', 'Tanggal', 'Siswa', 'Kelas', 'Bidang', 'Tingkat', 'Status'],
+    baris: kasusP.sort(function (a, b) { return a.tanggal.localeCompare(b.tanggal); }).map(function (k, i) {
+      var s = siswaPeta[k.siswa_id] || {};
+      return [i + 1, k.kode, k.tanggal, s.nama || '', namaKolom_(kelasPeta, s.kelas_id), kapital_(k.bidang), kapital_(k.tingkat), kapital_(k.status)];
+    }) });
+
+  // 4. Layanan per jenis dan bidang
+  data.tabel.push({ judul: 'Layanan per jenis dan bidang', kolom: ['Bidang', 'Individual', 'Kelompok', 'Klasikal', 'Jumlah'],
+    baris: PILIHAN.bidang.map(function (b) {
+      var i = konselingP.filter(function (x) { return x.bidang === b; }).length;
+      var g = kelompokP.filter(function (x) { return x.bidang === b; }).length;
+      var c = klasikalP.filter(function (x) { return x.bidang === b; }).length;
+      return [kapital_(b), i, g, c, i + g + c];
+    }) });
+
+  // 5. Kehadiran per kelas
+  var perKelas = {};
+  absenP.forEach(function (a) {
+    var k = perKelas[a.kelas_id] = perKelas[a.kelas_id] || { H: 0, S: 0, I: 0, A: 0 };
+    k[a.status]++;
+  });
+  data.tabel.push({ judul: 'Kehadiran siswa per kelas', kolom: ['Kelas', 'Hadir', 'Sakit', 'Izin', 'Alpa', '% Hadir'],
+    baris: Object.keys(perKelas).map(function (id) {
+      var k = perKelas[id], tot = k.H + k.S + k.I + k.A;
+      return [namaKolom_(kelasPeta, id), k.H, k.S, k.I, k.A, tot ? Math.round(k.H / tot * 100) + '%' : '—'];
+    }).sort(function (a, b) { return String(a[0]).localeCompare(String(b[0])); }) });
+
+  // 6. Progres dan tindak lanjut
+  data.tabel.push({ judul: 'Progres perkembangan siswa', kolom: ['Bidang', 'Meningkat', 'Tetap', 'Menurun'],
+    baris: PILIHAN.bidang.map(function (b) {
+      var pb = progresP.filter(function (p) { return p.bidang === b; });
+      var c = function (x) { return pb.filter(function (p) { return p.kondisi === x; }).length; };
+      return [kapital_(b), c('meningkat'), c('tetap'), c('menurun')];
+    }) });
+  var ctl = hitung_(tlP, function (t) { return t.status; });
+  data.tabel.push({ judul: 'Tindak lanjut (tenggat dalam periode)', kolom: ['Belum', 'Proses', 'Selesai', 'Batal', 'Terlambat'],
+    baris: [[ctl.belum || 0, ctl.proses || 0, ctl.selesai || 0, ctl.batal || 0, tlP.filter(terlambat_).length]] });
+
+  // 7. Program BK dan evaluasi (laporan semester/tahunan)
+  if (f.jenis !== 'bulanan') {
+    var ta = ambilSetelan_('tahun_ajaran', ''), sm = ambilSetelan_('semester', '');
+    var program = aktif_('ProgramSemester').filter(function (p) { return p.tahun_ajaran === ta && (f.jenis === 'tahunan' || p.semester === sm); });
+    data.tabel.push({ judul: 'Realisasi program BK ' + (f.jenis === 'tahunan' ? 'TA ' + ta : 'semester ' + sm + ' ' + ta),
+      kolom: ['Semester', 'Bidang', 'Jenis layanan', 'Kegiatan', 'Bulan', 'Realisasi'],
+      baris: program.map(function (p) {
+        return [p.semester, kapital_(p.bidang), kapital_(p.jenis_layanan), p.kegiatan, p.bulan, kapital_(p.status_realisasi)];
+      }) });
+    var evaluasi = aktif_('Evaluasi').filter(function (e) { return dalam(e.dibuat_pada.substring(0, 10)); });
+    data.tabel.push({ judul: 'Evaluasi program dan layanan', kolom: ['Periode', 'Indikator', 'Hasil', 'Kendala', 'Rekomendasi'],
+      baris: evaluasi.map(function (e) { return [e.periode, e.indikator, e.hasil, e.kendala, e.rekomendasi]; }) });
+  }
+  data.ringkasan.push({ label: 'Durasi kegiatan', nilai: formatDurasi_(menitJurnal) });
   data.dibuatPada = sekarangIso_();
-  data.disusunOleh = { nama: ctx.nama, peran: LABEL_PERAN[ctx.peran] };
+  data.disusunOleh = { nama: ambilSetelan_('nama_guru_bk', 'Guru BK') || 'Guru BK', peran: 'Guru BK' };
   return data;
 }
 
-function laporanPratinjau_(ctx, d) {
-  return laporanData_(ctx, d);
-}
+function laporanPratinjau_(ctx, d) { return laporanData_(d); }
 
-function romawi_(n) {
-  return ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][n - 1];
-}
+function romawi_(n) { return ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][n - 1]; }
 
 function nomorBaru_() {
   var hari = hariIni_();
@@ -264,22 +150,23 @@ function nomorBaru_() {
   var terakhir = String(ambilSetelan_('nomor_laporan_terakhir', ''));
   var n = 1;
   if (terakhir.indexOf(thn + ':') === 0) n = (Number(terakhir.split(':')[1]) || 0) + 1;
+  var lama = REQ_.contoh;
+  REQ_.contoh = false;
   simpanSetelan_('nomor_laporan_terakhir', thn + ':' + n);
+  REQ_.contoh = lama;
   return ('00' + n).slice(-3) + '/BK-SMTI/' + romawi_(Number(hari.substring(5, 7))) + '/' + thn;
 }
 
 function profilSekolah_() {
-  var k = ['nama_sekolah', 'alamat_sekolah', 'kota', 'kepala_sekolah', 'nip_kepala_sekolah', 'koordinator_bk',
-    'nip_koordinator_bk'];
   var o = {};
-  k.forEach(function (x) { o[x] = ambilSetelan_(x, ''); });
+  ['nama_sekolah', 'npsn', 'alamat_sekolah', 'kota', 'kepala_sekolah', 'nip_kepala_sekolah', 'nama_guru_bk', 'nip_guru_bk']
+    .forEach(function (x) { o[x] = ambilSetelan_(x, ''); });
   return o;
 }
 
 /** HTML laporan untuk PDF (semua isi di-escape). */
-function htmlLaporan_(data, nomor, ctx) {
+function htmlLaporan_(data, nomor) {
   var p = profilSekolah_();
-  var u = cariId_('Pengguna', ctx.id) || {};
   var h = [];
   h.push('<html><head><meta charset="utf-8"><style>' +
     'body{font-family:Arial,Helvetica,sans-serif;font-size:10pt;color:#1E293B;margin:24px}' +
@@ -289,16 +176,14 @@ function htmlLaporan_(data, nomor, ctx) {
     'h3{font-size:10.5pt;margin:16px 0 6px;color:#1E4E79}' +
     'table{border-collapse:collapse;width:100%;margin-bottom:8px}th,td{border:1px solid #94A3B8;padding:4px 5px;' +
     'text-align:left;vertical-align:top;font-size:8.5pt}th{background:#E8F2FA}tr.total td{font-weight:bold;background:#F5F7FA}' +
-    '.ring td{border:1px solid #CBD5E1}.ttd{width:100%;margin-top:28px}.ttd td{border:none;width:50%;text-align:center;' +
-    'font-size:9.5pt}.meta{font-size:8.5pt;color:#475569}</style></head><body>');
+    '.ttd{width:100%;margin-top:28px}.ttd td{border:none;width:50%;text-align:center;font-size:9.5pt}.meta{font-size:8.5pt;color:#475569}' +
+    '</style></head><body>');
   h.push('<div class="kop"><h1>' + escHtml_(p.nama_sekolah || 'SMK SMTI Padang') + '</h1><p>Layanan Bimbingan dan Konseling</p>' +
-    (p.alamat_sekolah ? '<p>' + escHtml_(p.alamat_sekolah) + '</p>' : '') + '</div>');
+    (p.alamat_sekolah ? '<p>' + escHtml_(p.alamat_sekolah) + (p.npsn ? ' · NPSN ' + escHtml_(p.npsn) : '') + '</p>' : '') + '</div>');
   h.push('<h2>' + escHtml_(data.judul) + '</h2>');
   h.push('<div class="sub">Nomor: ' + escHtml_(nomor || '—') + '<br>' + escHtml_(data.filterTeks) + '</div>');
-  if (data.ringkasan.length) {
-    h.push('<table class="ring"><tr>' + data.ringkasan.map(function (r) { return '<th>' + escHtml_(r.label) + '</th>'; }).join('') +
-      '</tr><tr>' + data.ringkasan.map(function (r) { return '<td>' + escHtml_(r.nilai) + '</td>'; }).join('') + '</tr></table>');
-  }
+  h.push('<table><tr>' + data.ringkasan.map(function (r) { return '<th>' + escHtml_(r.label) + '</th>'; }).join('') +
+    '</tr><tr>' + data.ringkasan.map(function (r) { return '<td>' + escHtml_(r.nilai) + '</td>'; }).join('') + '</tr></table>');
   data.tabel.forEach(function (t) {
     h.push('<h3>' + escHtml_(t.judul) + '</h3>');
     if (!t.baris.length) { h.push('<p class="meta">Tidak ada data pada periode ini.</p>'); return; }
@@ -310,61 +195,48 @@ function htmlLaporan_(data, nomor, ctx) {
     h.push('</table>');
   });
   h.push('<p class="meta">Dibuat pada ' + escHtml_(formatTanggalId_(data.dibuatPada)) + ' pukul ' +
-    escHtml_(data.dibuatPada.substring(11, 16)) + ' WIB oleh ' + escHtml_(ctx.nama) + '. Laporan ini tidak memuat isi catatan konseling.</p>');
+    escHtml_(data.dibuatPada.substring(11, 16)) + ' WIB. Laporan ini tidak memuat isi catatan konseling.</p>');
   h.push('<table class="ttd"><tr><td>Mengetahui,<br>Kepala Sekolah<br><br><br><br><b>' +
     escHtml_(p.kepala_sekolah || '.............................') + '</b><br>NIP. ' + escHtml_(p.nip_kepala_sekolah || '') +
-    '</td><td>' + escHtml_(p.kota || 'Padang') + ', ' + escHtml_(formatTanggalId_(hariIni_())) + '<br>' +
-    escHtml_(LABEL_PERAN[ctx.peran]) + '<br><br><br><br><b>' + escHtml_(ctx.nama) + '</b><br>NIP. ' + escHtml_(u.nip || '') +
-    '</td></tr></table>');
+    '</td><td>' + escHtml_(p.kota || 'Padang') + ', ' + escHtml_(formatTanggalId_(hariIni_())) + '<br>Guru BK<br><br><br><br><b>' +
+    escHtml_(p.nama_guru_bk || '.............................') + '</b><br>NIP. ' + escHtml_(p.nip_guru_bk || '') + '</td></tr></table>');
   h.push('</body></html>');
   return h.join('');
 }
 
 function namaBerkas_(data, ext) {
-  var dasar = 'Laporan ' + data.judul + ' ' + (data.jenis === 'siswa' ? hariIni_() : data.filter.mulai + ' sd ' + data.filter.selesai);
-  return dasar.replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_') + '.' + ext;
+  return ('Laporan ' + data.judul + ' ' + data.filter.mulai + ' sd ' + data.filter.selesai)
+    .replace(/[^\w\- ]+/g, '').replace(/\s+/g, '_') + '.' + ext;
 }
 
-/** Beri nomor, simpan PDF sebagai snapshot di folder Drive terbatas, kirim ke browser pembuat. */
 function laporanSimpanPdf_(ctx, d) {
-  var data = laporanData_(ctx, d);
+  var data = laporanData_(d);
   var nomor = nomorBaru_();
-  var html = htmlLaporan_(data, nomor, ctx);
   var nama = namaBerkas_(data, 'pdf');
-  var pdf = Utilities.newBlob(html, 'text/html', 'laporan.html').getAs('application/pdf').setName(nama);
-  var folder = folder_('FOLDER_LAPORAN', 'SIMBA BK - Laporan (rahasia)');
-  var file = folder.createFile(pdf);
-  var rec = tambah_('Laporan', {
-    nomor: nomor, jenis: data.jenis, periode_mulai: data.filter.mulai, periode_selesai: data.filter.selesai,
-    filter: JSON.stringify({ guru_id: data.filter.guru_id, kelas_id: data.filter.kelas_id }), pembuat_id: ctx.id,
-    file_pdf_id: file.getId()
-  });
-  log_(ctx, 'ekspor_pdf', 'Laporan', rec.id, nomor);
+  var pdf = Utilities.newBlob(htmlLaporan_(data, nomor), 'text/html', 'laporan.html').getAs('application/pdf').setName(nama);
+  var file = folder_('FOLDER_LAPORAN', 'SIMBA BK - Laporan (rahasia)').createFile(pdf);
+  var lama = REQ_.contoh;
+  REQ_.contoh = false;
+  var rec = tambah_('Laporan', { nomor: nomor, jenis: data.jenis, periode_mulai: data.filter.mulai, periode_selesai: data.filter.selesai,
+    file_pdf_id: file.getId() });
+  REQ_.contoh = lama;
+  log_('ekspor_pdf', 'Laporan', rec.id, nomor);
   return { id: rec.id, nomor: nomor, nama: nama, mime: 'application/pdf', base64: Utilities.base64Encode(pdf.getBytes()) };
 }
 
 function laporanExcel_(ctx, d) {
-  var data = laporanData_(ctx, d);
-  var nomor = '';
-  if (d.nomor) {
-    var ada = aktif_('Laporan').some(function (l) { return l.nomor === d.nomor && l.pembuat_id === ctx.id; });
-    if (ada) nomor = String(d.nomor);
-  }
+  var data = laporanData_(d);
+  var nomor = d.nomor && aktif_('Laporan').some(function (l) { return l.nomor === d.nomor; }) ? String(d.nomor) : '';
   var p = profilSekolah_();
   var rows = [[data.judul], [p.nama_sekolah || 'SMK SMTI Padang'], ['Nomor: ' + (nomor || '—')], [data.filterTeks],
-    ['Dibuat: ' + data.dibuatPada.replace('T', ' ') + ' oleh ' + ctx.nama], []];
-  var tebal = [1];
-  if (data.ringkasan.length) {
-    tebal.push(rows.length + 1);
-    rows.push(data.ringkasan.map(function (r) { return r.label; }));
-    rows.push(data.ringkasan.map(function (r) { return r.nilai; }));
-    rows.push([]);
-  }
+    ['Dibuat: ' + data.dibuatPada.replace('T', ' ')], []];
+  var tebal = [1, rows.length + 1];
+  rows.push(data.ringkasan.map(function (r) { return r.label; }));
+  rows.push(data.ringkasan.map(function (r) { return r.nilai; }));
+  rows.push([]);
   data.tabel.forEach(function (t) {
-    tebal.push(rows.length + 1);
-    rows.push([t.judul]);
-    tebal.push(rows.length + 1);
-    rows.push(t.kolom);
+    tebal.push(rows.length + 1); rows.push([t.judul]);
+    tebal.push(rows.length + 1); rows.push(t.kolom);
     t.baris.forEach(function (b) { rows.push(b); });
     rows.push([]);
   });
@@ -380,40 +252,35 @@ function laporanExcel_(ctx, d) {
     sh.setName('Laporan');
     sh.getRange(1, 1, nilai.length, lebar).setValues(nilai);
     tebal.forEach(function (r) { sh.getRange(r, 1, 1, lebar).setFontWeight('bold'); });
-    sh.getRange(1, 1).setFontSize(14);
     SpreadsheetApp.flush();
     var resp = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + temp.getId() + '/export?format=xlsx', {
       headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true
     });
     if (resp.getResponseCode() !== 200) throw new Error('Ekspor xlsx gagal: HTTP ' + resp.getResponseCode());
-    log_(ctx, 'ekspor_excel', 'Laporan', '', data.judul + (nomor ? ' ' + nomor : ''));
-    return {
-      nama: namaBerkas_(data, 'xlsx'), base64: Utilities.base64Encode(resp.getContent()),
-      mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    };
+    log_('ekspor_excel', 'Laporan', '', data.judul + (nomor ? ' ' + nomor : ''));
+    return { nama: namaBerkas_(data, 'xlsx'), base64: Utilities.base64Encode(resp.getContent()),
+      mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
   } finally {
     DriveApp.getFileById(temp.getId()).setTrashed(true);
   }
 }
 
 function laporanCatatCetak_(ctx, d) {
-  var f = filterLaporan_(ctx, d);
-  log_(ctx, 'cetak_laporan', 'Laporan', '', JUDUL_LAPORAN[f.jenis]);
+  var f = filterLaporan_(d);
+  log_('cetak_laporan', 'Laporan', '', JUDUL_LAPORAN[f.jenis]);
   return true;
 }
 
-function laporanArsip_(ctx) {
-  if (!punyaIzin_(ctx, 'laporan.bk') && !punyaIzin_(ctx, 'laporan.siswa')) tolak_(ctx, 'Laporan', '', 'Arsip laporan');
-  return aktif_('Laporan').filter(function (l) { return l.pembuat_id === ctx.id; }).map(function (l) {
+function laporanArsip_() {
+  return aktif_('Laporan').map(function (l) {
     return { id: l.id, nomor: l.nomor, jenis: l.jenis, judul: JUDUL_LAPORAN[l.jenis] || l.jenis,
       periode_mulai: l.periode_mulai, periode_selesai: l.periode_selesai, dibuat_pada: l.dibuat_pada };
   }).sort(function (a, b) { return b.dibuat_pada.localeCompare(a.dibuat_pada); });
 }
 
 function laporanUnduh_(ctx, d) {
-  var l = wajibAda_('Laporan', d.id, 'Laporan');
-  wajibPemilik_(ctx, l.pembuat_id === ctx.id, 'Laporan', l.id);
+  var l = wajibAda_('Laporan', String(d.id || ''), 'Laporan');
   var blob = DriveApp.getFileById(l.file_pdf_id).getBlob();
-  log_(ctx, 'unduh_laporan', 'Laporan', l.id, l.nomor);
+  log_('unduh_laporan', 'Laporan', l.id, l.nomor);
   return { nama: blob.getName() || (l.nomor + '.pdf'), mime: 'application/pdf', base64: Utilities.base64Encode(blob.getBytes()) };
 }

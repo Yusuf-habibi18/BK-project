@@ -1,11 +1,11 @@
 <script>
 'use strict';
 /* =========================================================
- * SIMBA BK — inti klien: panggilan server, utilitas, kerangka.
- * Keamanan TIDAK bergantung pada kode ini; semua dicek di server.
+ * SIMBA BK (versi lengkap) — inti klien: panggilan server, utilitas, kerangka.
+ * Satu pengguna (guru BK pemilik); Google yang menolak akun lain.
  * ========================================================= */
 
-const S = { token: null, user: null, ref: null, hal: 'dashboard', param: {}, siswaCache: null };
+const S = { ref: null, hal: 'dashboard', param: {} };
 const HALAMAN = {};
 
 /* ---------- Utilitas dasar ---------- */
@@ -15,13 +15,7 @@ function e(s) {
 const $ = (sel, el) => (el || document).querySelector(sel);
 const $$ = (sel, el) => Array.from((el || document).querySelectorAll(sel));
 
-function simpanToken(t) {
-  S.token = t || null;
-  try { if (t) sessionStorage.setItem('simba_token', t); else sessionStorage.removeItem('simba_token'); } catch (_) { /* abaikan */ }
-}
-function ambilToken() { try { return sessionStorage.getItem('simba_token'); } catch (_) { return null; } }
-
-/** Panggil server: semua aksi lewat satu fungsi api(token, aksi, data). */
+/** Panggil server: semua aksi lewat satu fungsi api(aksi, data). */
 function api(aksi, data) {
   return new Promise((resolve, reject) => {
     google.script.run
@@ -29,13 +23,15 @@ function api(aksi, data) {
         if (r && r.ok) return resolve(r.data);
         const err = new Error((r && r.pesan) || 'Tidak ada respons dari server.');
         err.kode = r && r.kode;
-        if (err.kode === 'SESI' && aksi !== 'auth.mulai') { simpanToken(null); setTimeout(mulai, 50); }
         reject(err);
       })
       .withFailureHandler(err => reject(new Error('Koneksi ke server gagal. Periksa internet Anda lalu coba lagi.' + (err && err.message ? ' (' + err.message + ')' : ''))))
-      .api(S.token, aksi, data || {});
+      .api(aksi, data || {});
   });
 }
+
+/** Muat ulang data referensi (kelas, guru, siswa, kasus, dll.) setelah perubahan data master. */
+async function muatRef() { S.ref = await api('awal'); return S.ref; }
 
 /* ---------- Ikon (garis, gaya Lucide) ---------- */
 const IKON = {
@@ -59,6 +55,7 @@ const IKON = {
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   unlock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.8-1.2"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  absen: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   alert: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
@@ -72,10 +69,14 @@ const IKON = {
   chart: '<path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-9"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
   database: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
-  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
-  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 17l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
-  trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>'
+  trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+  gedung: '<path d="M3 21h18"/><path d="M5 21V8l7-5 7 5v13"/><path d="M9 21v-5h6v5"/><path d="M9 10h.01M15 10h.01M12 10h.01"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v3M12 17h.01"/>',
+  clipboard: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h6M9 18h3"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>'
 };
 function ik(nama, kelas) {
   return `<svg class="ikon ${kelas || ''}" viewBox="0 0 24 24" aria-hidden="true">${IKON[nama] || ''}</svg>`;
@@ -83,24 +84,40 @@ function ik(nama, kelas) {
 
 /* ---------- Label & warna status ---------- */
 const LABEL = {
-  peran: { admin: 'Admin', kepala_bk: 'Kepala BK', guru_bk: 'Guru BK', wali_kelas: 'Wali Kelas' },
   status_siswa: { aktif: 'Aktif', lulus: 'Lulus', pindah: 'Pindah', keluar: 'Keluar' },
-  bidang: { pribadi: 'Pribadi', sosial: 'Sosial', belajar: 'Belajar', karier: 'Karier' },
-  jenis_sesi: { panggilan: 'Panggilan guru BK', rujukan: 'Rujukan wali kelas', sukarela: 'Inisiatif siswa', lanjutan: 'Sesi lanjutan' },
-  status_sesi: { dijadwalkan: 'Dijadwalkan', selesai: 'Selesai', dibatalkan: 'Dibatalkan' },
+  bidang: { pribadi: 'Pribadi', sosial: 'Sosial', belajar: 'Belajar', karier: 'Karier', umum: 'Umum' },
+  status_absen: { H: 'Hadir', S: 'Sakit', I: 'Izin', A: 'Alpa' },
+  sumber_kasus: { guru: 'Guru', wali_kelas: 'Wali kelas', orang_tua: 'Orang tua', siswa: 'Siswa', pengamatan: 'Pengamatan BK' },
+  tingkat_kasus: { ringan: 'Ringan', sedang: 'Sedang', berat: 'Berat' },
+  status_kasus: { baru: 'Baru', ditangani: 'Ditangani', selesai: 'Selesai', dirujuk: 'Dirujuk' },
+  jenis_jadwal: { individual: 'Konseling individual', kelompok: 'Bimbingan kelompok', klasikal: 'Layanan klasikal' },
+  status_jadwal: { terjadwal: 'Terjadwal', berlangsung: 'Berlangsung', selesai: 'Selesai', batal: 'Batal' },
+  tipe_butir: { ya_tidak: 'Ya / Tidak', skala: 'Skala 1–4' },
+  kondisi: { meningkat: 'Meningkat', tetap: 'Tetap', menurun: 'Menurun' },
+  jenis_konseling: { panggilan: 'Panggilan guru BK', sukarela: 'Inisiatif siswa', lanjutan: 'Sesi lanjutan', dari_kasus: 'Penanganan kasus' },
+  status_konseling: { dijadwalkan: 'Dijadwalkan', selesai: 'Selesai', dibatalkan: 'Dibatalkan' },
+  kehadiran: { hadir: 'Hadir', izin: 'Izin', sakit: 'Sakit', alpa: 'Alpa' },
+  status_aksi: { rencana: 'Rencana', berjalan: 'Berjalan', selesai: 'Selesai', batal: 'Batal' },
+  jenis_layanan: { layanan_dasar: 'Layanan dasar', peminatan: 'Peminatan & perencanaan individual', responsif: 'Layanan responsif', dukungan_sistem: 'Dukungan sistem' },
+  status_realisasi: { belum: 'Belum', terlaksana: 'Terlaksana', sebagian: 'Sebagian', tidak_terlaksana: 'Tidak terlaksana' },
+  sumber_tl: { kasus: 'Kasus', konseling: 'Konseling individual', kelompok: 'Bimbingan kelompok', asesmen: 'Asesmen' },
   status_tl: { belum: 'Belum dimulai', proses: 'Dalam proses', selesai: 'Selesai', batal: 'Dibatalkan' },
-  status_rujukan: { diajukan: 'Diajukan', diterima: 'Diterima', dijadwalkan: 'Dijadwalkan', selesai: 'Selesai', ditolak: 'Ditolak' },
-  urgensi: { rendah: 'Rendah', sedang: 'Sedang', tinggi: 'Tinggi' },
+  jenis_laporan: { bulanan: 'Laporan bulanan', semester: 'Laporan semester', tahunan: 'Laporan tahunan' },
   jk: { L: 'Laki-laki', P: 'Perempuan' }
 };
 const WARNA_STATUS = {
-  dijadwalkan: 'biru', selesai: 'hijau', dibatalkan: '', belum: 'kuning', proses: 'biru', batal: '',
-  diajukan: 'kuning', diterima: 'biru', ditolak: 'merah', aktif: 'hijau', lulus: 'biru', pindah: '', keluar: 'merah',
-  rendah: '', sedang: 'kuning', tinggi: 'merah'
+  aktif: 'hijau', lulus: 'biru', pindah: '', keluar: 'merah',
+  baru: 'kuning', ditangani: 'biru', selesai: 'hijau', dirujuk: '',
+  ringan: '', sedang: 'kuning', berat: 'merah',
+  terjadwal: 'biru', berlangsung: 'kuning', batal: '', dijadwalkan: 'biru', dibatalkan: '',
+  belum: 'kuning', proses: 'biru', meningkat: 'hijau', tetap: '', menurun: 'merah',
+  rencana: '', berjalan: 'biru', terlaksana: 'hijau', sebagian: 'kuning', tidak_terlaksana: 'merah',
+  H: 'hijau', S: 'kuning', I: 'biru', A: 'merah', hadir: 'hijau', izin: 'biru', sakit: 'kuning', alpa: 'merah'
 };
 function lbl(jenis, v) { return (LABEL[jenis] && LABEL[jenis][v]) || v || '—'; }
 function lencana(teks, warna) { return `<span class="lencana ${warna || ''}">${e(teks)}</span>`; }
 function lencanaStatus(jenis, v) { return lencana(lbl(jenis, v), WARNA_STATUS[v]); }
+function lencanaContoh(r) { return r && r.contoh === 'TRUE' ? ' ' + lencana('contoh', 'polos') : ''; }
 
 /* ---------- Tanggal ---------- */
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -142,7 +159,7 @@ function bukaDialog(o) {
     </div></div>`;
   const latar = $('#dialog-latar');
   latar.addEventListener('click', ev => { if (ev.target === latar || ev.target.closest('[data-tutup]')) tutupDialog(); });
-  const f = $('.dialog input, .dialog select, .dialog textarea', w);
+  const f = $('.dialog input:not([type=hidden]), .dialog select, .dialog textarea', w);
   if (f && window.innerWidth > 680) setTimeout(() => f.focus(), 30);
   return $('.dialog', w);
 }
@@ -164,7 +181,6 @@ function konfirmasi(judul, pesan, opsi) {
   });
 }
 
-/** Jalankan aksi async dengan indikator muat pada tombol. */
 async function denganMuat(tombol, fn) {
   if (tombol) { tombol.classList.add('memuat'); tombol.disabled = true; }
   try { return await fn(); } finally { if (tombol) { tombol.classList.remove('memuat'); tombol.disabled = false; } }
@@ -173,10 +189,10 @@ async function denganMuat(tombol, fn) {
 function dataForm(form) {
   const o = {};
   $$('input, select, textarea', form).forEach(el => {
-    if (!el.name) return;
+    if (!el.name || el.closest('.sembunyi')) return;
     if (el.type === 'checkbox') o[el.name] = el.checked;
     else if (el.type === 'radio') { if (el.checked) o[el.name] = el.value; }
-    else o[el.name] = el.value.trim();
+    else if (el.type !== 'file') o[el.name] = el.value.trim();
   });
   return o;
 }
@@ -191,57 +207,54 @@ function unduhBerkas(f) {
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 5000);
 }
 
-/** Cetak isi tertentu saja; isi dibersihkan setelah dialog cetak ditutup. */
 function cetakHtml(html) {
   const a = $('#area-cetak');
   a.innerHTML = html;
   setTimeout(() => { window.print(); setTimeout(() => { a.innerHTML = ''; }, 500); }, 50);
 }
 
-/* ---------- Menu & navigasi ---------- */
+/* ---------- Menu: 17 menu dalam 4 kelompok ---------- */
 const MENU = [
-  { id: 'dashboard', label: 'Dashboard', pendek: 'Beranda', ikon: 'home', warna: 'w-biru', izin: ['dashboard'] },
-  { id: 'siswa', label: 'Data Siswa', pendek: 'Siswa', ikon: 'users', warna: 'w-cyan', izin: ['siswa.lihat'] },
-  { id: 'rujukan', label: 'Rujukan', pendek: 'Rujukan', ikon: 'send', warna: 'w-langit', izin: ['rujukan.lihat'] },
-  { id: 'konseling', label: 'Konseling Individual', pendek: 'Konseling', ikon: 'chat', warna: 'w-nila', izin: ['sesi.lihat'] },
-  { id: 'tindaklanjut', label: 'Tindak Lanjut', pendek: 'Tindak Lanjut', ikon: 'check', warna: 'w-teal', izin: ['tl.lihat'] },
-  { id: 'jurnal', label: 'Jurnal Harian BK', pendek: 'Jurnal', ikon: 'book', warna: 'w-navy', izin: ['jurnal.lihat'] },
-  { id: 'laporan', label: 'Laporan', pendek: 'Laporan', ikon: 'file', warna: 'w-safir', izin: ['laporan.bk', 'laporan.siswa'] },
-  { id: 'pengaturan', label: 'Pengaturan', pendek: 'Pengaturan', ikon: 'sliders', warna: 'w-slate', izin: ['pengaturan'] }
+  { grup: 'Utama & Analitik', item: [
+    { id: 'dashboard', label: 'Dasbor & Analitik', ikon: 'home', warna: 'w-biru' }] },
+  { grup: 'Data Master & Kehadiran', item: [
+    { id: 'sekolah', label: 'Data Sekolah', ikon: 'gedung', warna: 'w-slate' },
+    { id: 'kelas', label: 'Data Kelas', ikon: 'grid', warna: 'w-safir' },
+    { id: 'siswa', label: 'Siswa & Biodata', ikon: 'users', warna: 'w-cyan' },
+    { id: 'absensi', label: 'Absensi Siswa', ikon: 'absen', warna: 'w-teal' },
+    { id: 'guru', label: 'Data Guru', ikon: 'user', warna: 'w-biru' },
+    { id: 'kasus', label: 'Data Kasus', ikon: 'folder', warna: 'w-merah' },
+    { id: 'jadwal', label: 'Jadwal Konseling', ikon: 'calendar', warna: 'w-langit' }] },
+  { grup: 'Asesmen & Layanan BK', item: [
+    { id: 'asesmen', label: 'Asesmen & Analisis', ikon: 'clipboard', warna: 'w-nila' },
+    { id: 'jurnal', label: 'Jurnal & Progres Siswa', ikon: 'book', warna: 'w-navy' },
+    { id: 'modul', label: 'Modul BK Klasikal', ikon: 'layers', warna: 'w-safir' },
+    { id: 'kelompok', label: 'Bimbingan Kelompok', ikon: 'users', warna: 'w-cyan' },
+    { id: 'konseling', label: 'Konseling Individual', ikon: 'chat', warna: 'w-nila' }] },
+  { grup: 'Program, Aksi & Laporan', item: [
+    { id: 'actionplan', label: 'Action Plan Kelas', ikon: 'target', warna: 'w-teal' },
+    { id: 'program', label: 'Program BK Semester', ikon: 'flag', warna: 'w-biru' },
+    { id: 'tindaklanjut', label: 'Tindak Lanjut', ikon: 'check', warna: 'w-teal' },
+    { id: 'laporan', label: 'Evaluasi & Laporan', ikon: 'file', warna: 'w-safir' }] }
 ];
-const NAV_BAWAH = {
-  guru_bk: ['dashboard', 'siswa', 'konseling', 'jurnal'],
-  kepala_bk: ['dashboard', 'siswa', 'konseling', 'jurnal'],
-  wali_kelas: ['dashboard', 'siswa', 'rujukan'],
-  admin: ['dashboard', 'siswa', 'laporan', 'pengaturan']
-};
-function boleh(izin) { return !!(S.ref && S.ref.izin.indexOf(izin) >= 0); }
-function menuSaya() { return MENU.filter(m => m.izin.some(boleh)); }
+const SEMUA_MENU = MENU.reduce((a, g) => a.concat(g.item), []);
+const INDUK = { 'siswa-profil': 'siswa', 'kasus-detail': 'kasus', 'konseling-detail': 'konseling', 'konseling-form': 'konseling', 'kelompok-detail': 'kelompok' };
 function inisial(nama) { return String(nama || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join(''); }
-
-/** Pintasan topbar per peran (hanya aksi yang memang tersedia). */
-const PINTASAN = {
-  guru_bk: [['sesi-form', 'plus', 'Sesi baru'], ['jurnal', 'book', 'Isi jurnal', { baru: true }]],
-  kepala_bk: [['laporan', 'file', 'Laporan']],
-  wali_kelas: [['rujukan', 'send', 'Rujukan']],
-  admin: [['siswa', 'users', 'Data siswa']]
-};
+function namaGuruBK() { return (S.ref && S.ref.sekolah.nama_guru_bk) || 'Guru BK'; }
 
 function renderShell() {
-  const u = S.user;
-  const menu = menuSaya();
-  const ta = S.ref.tahunAjaran;
+  const ta = S.ref.sekolah;
   $('#root').innerHTML = `
   <div class="app">
     <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
-      <div class="merek"><div class="logo">BK</div><div><b>SIMBA BK</b><span>${e(S.ref.sekolah)}</span></div></div>
+      <div class="merek"><div class="logo">BK</div><div><b>SIMBA BK</b><span>${e(ta.nama_sekolah || 'SMK SMTI Padang')}</span></div></div>
       <nav class="nav">
-        <div class="nav-judul">Menu</div>
-        ${menu.map(m => `<a href="#" data-nav="${m.id}"><span class="ikon-bulat ${m.warna}">${ik(m.ikon)}</span><span>${e(m.label)}</span></a>`).join('')}
-        <div class="nav-judul">Akun</div>
-        <a href="#" data-nav="akun"><span class="ikon-bulat w-slate">${ik('user')}</span><span>Akun Saya</span></a>
+        ${MENU.map(g => `<div class="nav-judul">${e(g.grup)}</div>
+          ${g.item.map(m => `<a href="#" data-nav="${m.id}"><span class="ikon-bulat ${m.warna}">${ik(m.ikon)}</span><span>${e(m.label)}</span></a>`).join('')}`).join('')}
       </nav>
       <div class="kaki">
+        <div class="pengguna-sidebar"><div class="avatar">${e(inisial(namaGuruBK()))}</div>
+          <div><b>${e(namaGuruBK())}</b><span>${e(S.ref.email)}</span></div></div>
         <button class="tombol hantu" id="tombol-keluar">${ik('logout')} Keluar</button>
       </div>
     </aside>
@@ -249,76 +262,18 @@ function renderShell() {
     <div class="utama">
       <header class="topbar">
         <button class="tombol hantu ikon-saja tombol-menu" id="buka-nav" aria-label="Buka menu">${ik('menu')}</button>
-        <h1 id="judul-hal">Dashboard</h1>
-        ${ta ? `<span class="chip-ta" title="Tahun ajaran aktif">${ik('calendar', 'kecil')} TA ${e(ta.nama)} · ${e(ta.semester)}</span>` : ''}
-        <div class="pintasan">${(PINTASAN[u.peran] || []).map((p, i) => `<button class="tombol sekunder kecil" data-pintasan="${i}">${ik(p[1], 'kecil')} ${e(p[2])}</button>`).join('')}</div>
-        <div class="notif-wadah">
-          <button class="tombol-ikon" id="tombol-notif" aria-label="Notifikasi" aria-haspopup="true" aria-expanded="false">${ik('bell')}<span class="titik sembunyi" id="jumlah-notif"></span></button>
-          <div class="panel-notif sembunyi" id="panel-notif" role="dialog" aria-label="Notifikasi"></div>
-        </div>
-        <button class="pengguna-chip" data-nav="akun" title="Akun saya">
-          <div class="info"><b>${e(u.nama)}</b><span>${e(lbl('peran', u.peran))}</span></div>
-          <div class="avatar">${e(inisial(u.nama))}</div>
-        </button>
+        <nav class="jejak" aria-label="Jejak halaman"><span>SIMBA BK</span><span class="pemisah">/</span><b id="judul-hal">Dasbor & Analitik</b></nav>
+        ${ta.tahun_ajaran ? `<span class="chip-ta" title="Tahun ajaran aktif">${ik('calendar', 'kecil')} TA ${e(ta.tahun_ajaran)} · ${e(ta.semester)}</span>` : ''}
+        <button class="tombol kecil" id="tombol-rekap">${ik('file', 'kecil')} <span>Rekap & Laporan</span></button>
       </header>
       <main class="konten" id="konten"></main>
     </div>
-    <nav class="nav-bawah" aria-label="Navigasi cepat">
-      ${(NAV_BAWAH[u.peran] || []).map(id => MENU.find(m => m.id === id)).filter(m => m && m.izin.some(boleh))
-        .map(m => `<button data-nav="${m.id}" class="${m.warna}">${ik(m.ikon)}<span>${e(m.pendek)}</span></button>`).join('')}
-      <button id="nav-lainnya">${ik('menu')}<span>Menu</span></button>
-    </nav>
   </div>`;
   document.addEventListener('click', klikNav);
-  $$('[data-pintasan]').forEach(b => b.onclick = () => {
-    const p = PINTASAN[u.peran][Number(b.getAttribute('data-pintasan'))];
-    navigasi(p[0], p[3] || {});
-  });
-  pasangNotifikasi();
   $('#buka-nav').onclick = () => document.body.classList.add('nav-terbuka');
-  $('#nav-lainnya').onclick = () => document.body.classList.add('nav-terbuka');
   $('#tirai').onclick = tutupNav;
+  $('#tombol-rekap').onclick = () => navigasi('laporan');
   $('#tombol-keluar').onclick = keluar;
-}
-
-/* ---------- NotificationPanel ---------- */
-const IKON_NOTIF = { rujukan: 'send', tl: 'alert', jadwal: 'calendar', siswa: 'users', keamanan: 'shield' };
-let notifTimer = null;
-
-function pasangNotifikasi() {
-  const tombol = $('#tombol-notif'), panel = $('#panel-notif');
-  const segarkan = async () => {
-    try {
-      const n = await api('notifikasi');
-      const t = $('#jumlah-notif');
-      if (!t) return n;
-      t.textContent = n.jumlah > 9 ? '9+' : n.jumlah;
-      t.classList.toggle('sembunyi', !n.jumlah);
-      tombol.setAttribute('aria-label', `Notifikasi (${n.jumlah})`);
-      return n;
-    } catch (_) { return null; }
-  };
-  const tutup = () => { panel.classList.add('sembunyi'); tombol.setAttribute('aria-expanded', 'false'); };
-  tombol.onclick = async ev => {
-    ev.stopPropagation();
-    if (!panel.classList.contains('sembunyi')) return tutup();
-    panel.classList.remove('sembunyi');
-    tombol.setAttribute('aria-expanded', 'true');
-    panel.innerHTML = '<div class="memuat-hal" style="padding:30px 0"><div class="pemutar"></div></div>';
-    const n = await segarkan();
-    if (!n) { panel.innerHTML = '<div class="kosong">Notifikasi tidak dapat dimuat.</div>'; return; }
-    panel.innerHTML = `<div class="kepala"><b>Notifikasi</b><span class="kecil teks-sek">${n.jumlah} perlu perhatian</span></div>` +
-      (n.item.length ? n.item.map((x, i) => `<button class="notif-item ${x.penting ? 'penting' : ''}" data-i="${i}">
-        <span class="ik">${ik(IKON_NOTIF[x.jenis] || 'info')}</span><span><b>${e(x.judul)}</b><span>${e(x.ket)}</span></span></button>`).join('')
-        : `<div class="kosong">${ik('check')}<div>Semua beres. Tidak ada yang perlu ditindaklanjuti.</div></div>`);
-    $$('.notif-item', panel).forEach(b => b.onclick = () => { const x = n.item[Number(b.getAttribute('data-i'))]; tutup(); navigasi(x.hal, x.param || {}); });
-  };
-  panel.addEventListener('click', ev => ev.stopPropagation());
-  document.addEventListener('click', () => { if (!panel.classList.contains('sembunyi')) tutup(); });
-  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') tutup(); });
-  segarkan();
-  clearInterval(notifTimer);
-  notifTimer = setInterval(() => { if (S.token && $('#tombol-notif')) segarkan(); }, 5 * 60 * 1000);
 }
 
 function klikNav(ev) {
@@ -330,26 +285,23 @@ function klikNav(ev) {
 function tutupNav() { document.body.classList.remove('nav-terbuka'); }
 function setJudul(t) { const h = $('#judul-hal'); if (h) h.textContent = t; document.title = t + ' — SIMBA BK'; }
 
-const INDUK = { 'siswa-profil': 'siswa', 'sesi-detail': 'konseling', 'sesi-form': 'konseling' };
-
 async function navigasi(hal, param) {
   S.hal = hal; S.param = param || {};
   tutupNav(); tutupDialog();
   const induk = INDUK[hal] || hal;
   $$('[data-nav]').forEach(a => a.classList.toggle('aktif', a.getAttribute('data-nav') === induk));
-  const konten = $('#konten');
+  // Setiap navigasi memakai wadah baru: halaman lama yang selesai belakangan menulis ke wadah yang sudah dilepas.
+  const konten = document.createElement('div');
   konten.innerHTML = '<div class="memuat-hal"><div class="pemutar"></div> Memuat…</div>';
+  $('#konten').replaceChildren(konten);
   window.scrollTo(0, 0);
-  const m = MENU.find(x => x.id === induk);
+  const m = SEMUA_MENU.find(x => x.id === induk);
   if (m) setJudul(m.label);
-  if ((m && !m.izin.some(boleh)) || !HALAMAN[hal]) {
-    konten.innerHTML = blokGalat('Halaman ini tidak tersedia untuk peran Anda.');
-    return;
-  }
+  if (!HALAMAN[hal]) { konten.innerHTML = blokGalat('Halaman tidak ditemukan.'); return; }
   try {
     await HALAMAN[hal](konten, S.param);
   } catch (err) {
-    if (S.hal === hal) konten.innerHTML = blokGalat(err.message);
+    konten.innerHTML = blokGalat(err.message);
   }
 }
 
@@ -358,81 +310,32 @@ function blokGalat(pesan) {
     <button class="tombol sekunder" onclick="navigasi(S.hal, S.param)">Coba lagi</button></div></div>`;
 }
 
-/* ---------- Masuk / keluar ---------- */
-async function mulai() {
-  const aurora = $('#aurora');
-  if (aurora && !aurora.innerHTML) aurora.innerHTML = pitaAurora('bg');
-  S.token = ambilToken();
-  try {
-    const r = await api('auth.mulai');
-    if (r.status === 'masuk') return await masukBerhasil(r);
-    if (r.status === 'perlu_login') return renderLogin(r);
-    renderDitolak(r);
-  } catch (err) {
-    $('#root').innerHTML = `<div class="layar-login"><div class="kotak-login">${blokMerek()}
-      <div class="pemberitahuan merah">${ik('alert')}<div>${e(err.message)}</div></div>
-      <button class="tombol" onclick="location.reload()">Muat ulang</button></div></div>`;
-  }
-}
-
-async function masukBerhasil(r) {
-  simpanToken(r.token);
-  S.user = r.pengguna;
-  S.ref = await api('referensi');
-  S.siswaCache = null;
-  document.removeEventListener('click', klikNav);
-  renderShell();
-  navigasi('dashboard');
-}
-
+/* ---------- Mulai & keluar ---------- */
 function blokMerek(sekolah) {
   return `<div class="merek"><div class="logo">BK</div><div><h2>SIMBA BK</h2>
     <div class="teks-sek kecil">Sistem Informasi Manajemen Bimbingan dan Konseling<br>${e(sekolah || 'SMK SMTI Padang')}</div></div></div>`;
 }
 
-function renderLogin(r) {
-  $('#root').innerHTML = `<div class="layar-login"><div class="kotak-login">
-    ${blokMerek(r.sekolah)}
-    ${r.email ? `<div class="pemberitahuan kuning">${ik('info')}<div>Akun Google <b>${e(r.email)}</b> belum terdaftar. Masuk dengan username dan kata sandi.</div></div>` : ''}
-    <form id="form-login" autocomplete="on">
-      <div class="bidang" style="margin-bottom:12px"><label for="l-user">Username</label>
-        <input class="input" id="l-user" name="username" autocomplete="username" required maxlength="30"></div>
-      <div class="bidang" style="margin-bottom:18px"><label for="l-sandi">Kata sandi</label>
-        <input class="input" id="l-sandi" name="sandi" type="password" autocomplete="current-password" required maxlength="128"></div>
-      <button class="tombol" style="width:100%" id="tombol-masuk">Masuk</button>
-    </form>
-    <p class="teks-sek kecil" style="margin-top:16px">Lupa kata sandi? Hubungi admin sekolah.</p>
-  </div></div>`;
-  $('#form-login').onsubmit = async ev => {
-    ev.preventDefault();
-    const d = dataForm(ev.target);
-    try {
-      const hasil = await denganMuat($('#tombol-masuk'), () => api('auth.masuk', d));
-      await masukBerhasil(hasil);
-    } catch (err) { galat(err); }
-  };
-}
-
-function renderDitolak(r) {
-  $('#root').innerHTML = `<div class="layar-login"><div class="kotak-login">
-    ${blokMerek(r.sekolah)}
-    <div class="pemberitahuan merah">${ik('lock')}<div><b>Akses ditolak.</b><br>
-      ${r.email ? `Akun <b>${e(r.email)}</b> tidak terdaftar sebagai pengguna SIMBA BK.` : 'Akun Google Anda tidak dapat dikenali.'}
-      Hubungi admin sekolah untuk didaftarkan.</div></div>
-    <button class="tombol sekunder" onclick="location.reload()">Coba lagi</button>
-  </div></div>`;
+async function mulai() {
+  const aurora = $('#aurora');
+  if (aurora && !aurora.innerHTML) aurora.innerHTML = pitaAurora('bg');
+  try {
+    await muatRef();
+    document.removeEventListener('click', klikNav);
+    renderShell();
+    navigasi('dashboard');
+  } catch (err) {
+    const ditolak = err.kode === 'DITOLAK';
+    $('#root').innerHTML = `<div class="layar-login"><div class="kotak-login">${blokMerek()}
+      <div class="pemberitahuan ${ditolak ? 'merah' : 'kuning'}">${ik(ditolak ? 'lock' : 'alert')}<div>${e(err.message)}</div></div>
+      <button class="tombol sekunder" onclick="location.reload()">Muat ulang</button></div></div>`;
+  }
 }
 
 async function keluar() {
-  try { await api('auth.keluar'); } catch (_) { /* tetap keluar */ }
-  simpanToken(null);
-  clearInterval(notifTimer);
-  S.user = null; S.ref = null; S.siswaCache = null;
-  document.removeEventListener('click', klikNav);
-  $('#root').innerHTML = `<div class="layar-login"><div class="kotak-login">${blokMerek()}
-    <div class="pemberitahuan">${ik('info')}<div>Anda telah keluar. Jika masuk dengan akun Google, tutup tab ini
-    atau keluar dari akun Google di perangkat bersama.</div></div>
-    <button class="tombol" onclick="mulai()">Masuk lagi</button></div></div>`;
+  if (window.SIMBA_DEMO) return toast('Ini mode demo: tidak ada akun yang perlu dikeluarkan.');
+  if (!await konfirmasi('Keluar', 'Anda akan keluar dari akun Google di browser ini. Lanjutkan?', { tombol: 'Keluar' })) return;
+  window.top.location.href = 'https://accounts.google.com/Logout';
 }
 
 window.addEventListener('load', mulai);

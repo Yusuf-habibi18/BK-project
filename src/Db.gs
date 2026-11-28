@@ -1,48 +1,60 @@
 /**
- * SIMBA BK — Lapisan data (Google Spreadsheet sebagai basis data).
- * Satu tab per tabel. Baris 1 = nama kolom. Semua nilai disimpan sebagai teks.
+ * SIMBA BK (versi lengkap) — Lapisan data: satu Google Spreadsheet, 23 tab.
+ * Baris 1 = nama kolom. Semua nilai disimpan sebagai teks.
+ * Setiap baris punya id, dibuat_pada, diubah_pada, dihapus (hapus lunak), dan contoh (TRUE = data contoh).
  * Fungsi berakhiran garis bawah (_) bersifat privat: tidak bisa dipanggil dari browser.
  */
 
 var TZ = 'Asia/Jakarta';
 
 var SKEMA = {
-  Pengguna:       ['email', 'username', 'nama', 'nip', 'peran', 'aktif', 'hash_sandi', 'garam'],
-  Kelas:          ['nama', 'tingkat', 'jurusan', 'wali_kelas_id', 'tahun_ajaran_id'],
-  TahunAjaran:    ['nama', 'semester', 'mulai', 'selesai', 'aktif'],
-  Pengaturan:     ['kunci', 'nilai'],
-  Siswa:          ['nis', 'nisn', 'nama', 'jenis_kelamin', 'kelas_id', 'alamat', 'telepon', 'nama_ortu',
-                   'telepon_ortu', 'guru_bk_id', 'status'],
-  Rujukan:        ['siswa_id', 'pengaju_id', 'tanggal', 'bidang', 'alasan', 'urgensi', 'status', 'guru_bk_id',
-                   'sesi_id', 'tanggapan'],
-  Sesi:           ['kode', 'siswa_id', 'konselor_id', 'rujukan_id', 'tanggal', 'jam_mulai', 'jam_selesai', 'jenis',
-                   'bidang', 'status', 'jadwal_berikutnya'],
-  CatatanRahasia: ['sesi_id', 'latar_belakang', 'identifikasi_masalah', 'keluhan_siswa', 'proses', 'hasil',
-                   'kesepakatan', 'rencana_tindak_lanjut'],
-  IzinAkses:      ['sesi_id', 'pengguna_id', 'pemberi_id', 'alasan'],
-  TindakLanjut:   ['sesi_id', 'siswa_id', 'penanggung_jawab_id', 'judul', 'tenggat', 'status', 'selesai_pada',
-                   'catatan_selesai'],
-  Jurnal:         ['guru_id', 'tanggal', 'jam_mulai', 'jam_selesai', 'kategori', 'judul', 'uraian', 'siswa_id',
-                   'sesi_id', 'hasil', 'tindak_lanjut'],
-  Laporan:        ['nomor', 'jenis', 'periode_mulai', 'periode_selesai', 'filter', 'pembuat_id', 'file_pdf_id'],
-  Log:            ['waktu', 'pengguna_id', 'aksi', 'tab', 'data_id', 'keterangan']
+  // Data master & kehadiran
+  Sekolah:          ['kunci', 'nilai'],
+  Kelas:            ['nama', 'tingkat', 'jurusan', 'wali_kelas_id', 'tahun_ajaran'],
+  Siswa:            ['nis', 'nisn', 'nama', 'jenis_kelamin', 'tempat_lahir', 'tanggal_lahir', 'kelas_id', 'alamat', 'telepon',
+                     'nama_ayah', 'nama_ibu', 'telepon_ortu', 'pekerjaan_ortu', 'status'],
+  Absensi:          ['tanggal', 'kelas_id', 'siswa_id', 'status', 'keterangan'],
+  Guru:             ['nama', 'nip', 'mapel', 'jabatan', 'telepon'],
+  Kasus:            ['kode', 'siswa_id', 'tanggal', 'sumber', 'pelapor', 'bidang', 'judul', 'uraian_singkat', 'tingkat', 'status',
+                     'selesai_pada'],
+  Jadwal:           ['tanggal', 'jam_mulai', 'jam_selesai', 'jenis', 'agenda', 'siswa_id', 'kelompok_id', 'kelas_id', 'kasus_id',
+                     'tempat', 'status'],
+  // Asesmen & layanan BK
+  TemplateAsesmen:  ['nama', 'bidang', 'keterangan'],
+  ButirAsesmen:     ['template_id', 'nomor', 'pertanyaan', 'bidang', 'tipe'],
+  HasilAsesmen:     ['template_id', 'siswa_id', 'tanggal', 'jawaban', 'skor_pribadi', 'skor_sosial', 'skor_belajar', 'skor_karier'],
+  Jurnal:           ['tanggal', 'jam_mulai', 'jam_selesai', 'kategori', 'judul', 'uraian', 'siswa_id', 'kelas_id', 'terkait_id', 'hasil'],
+  Progres:          ['siswa_id', 'periode', 'bidang', 'kondisi', 'catatan', 'kasus_id'],
+  ModulKlasikal:    ['kelas_sasaran', 'bidang', 'topik', 'tujuan', 'metode', 'langkah', 'evaluasi', 'tanggal_pelaksanaan',
+                     'lampiran_id', 'lampiran_nama'],
+  Kelompok:         ['nama', 'topik', 'bidang', 'tanggal', 'jam', 'tujuan', 'proses', 'hasil', 'evaluasi'],
+  AnggotaKelompok:  ['kelompok_id', 'siswa_id', 'kehadiran'],
+  Konseling:        ['kode', 'kasus_id', 'siswa_id', 'jadwal_id', 'tanggal', 'jam_mulai', 'jam_selesai', 'jenis', 'bidang', 'status'],
+  CatatanKonseling: ['konseling_id', 'latar_belakang', 'identifikasi_masalah', 'proses', 'hasil', 'kesepakatan', 'rencana'],
+  // Program, aksi & laporan
+  ActionPlan:       ['kelas_id', 'kebutuhan', 'tujuan', 'kegiatan', 'waktu', 'penanggung_jawab', 'status', 'hasil'],
+  ProgramSemester:  ['tahun_ajaran', 'semester', 'bidang', 'jenis_layanan', 'kegiatan', 'sasaran', 'bulan', 'status_realisasi'],
+  TindakLanjut:     ['sumber', 'sumber_id', 'siswa_id', 'judul', 'tenggat', 'status', 'selesai_pada'],
+  Evaluasi:         ['program_id', 'periode', 'indikator', 'hasil', 'kendala', 'rekomendasi'],
+  Laporan:          ['nomor', 'jenis', 'periode_mulai', 'periode_selesai', 'file_pdf_id'],
+  Log:              ['waktu', 'aksi', 'tab', 'data_id', 'keterangan']
 };
 
 function kolom_(tab) {
-  return ['id'].concat(SKEMA[tab], ['dibuat_pada', 'diubah_pada', 'dihapus']);
+  return ['id'].concat(SKEMA[tab], ['dibuat_pada', 'diubah_pada', 'dihapus', 'contoh']);
 }
 
 /* ---------- Spreadsheet & cache per eksekusi ---------- */
 
-var REQ_ = { ss: null, data: {}, kepala: {}, peta: {} };
+var REQ_ = { ss: null, data: {}, kepala: {}, peta: {}, contoh: false };
 
-function resetCacheReq_() { REQ_ = { ss: null, data: {}, kepala: {}, peta: {} }; }
+function resetCacheReq_() { REQ_ = { ss: null, data: {}, kepala: {}, peta: {}, contoh: false }; }
 
 function ss_() {
   if (REQ_.ss) return REQ_.ss;
   var id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
   REQ_.ss = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
-  if (!REQ_.ss) throw galat_('Spreadsheet SIMBA BK belum terhubung. Jalankan menu SIMBA BK › Siapkan struktur data.');
+  if (!REQ_.ss) throw galat_('Spreadsheet SIMBA BK belum terhubung. Buka spreadsheet lalu jalankan menu SIMBA BK › Siapkan struktur data.');
   return REQ_.ss;
 }
 
@@ -89,7 +101,6 @@ function aman_(v) {
 
 /* ---------- Baca ---------- */
 
-/** Semua baris tab (termasuk yang dihapus), dibaca sekali per eksekusi. */
 function bacaSemua_(tab) {
   if (REQ_.data[tab]) return REQ_.data[tab];
   var sh = lembar_(tab);
@@ -102,13 +113,13 @@ function bacaSemua_(tab) {
     for (var j = 0; j < head.length; j++) o[head[j]] = normal_(head[j], nilai[i][j]);
     if (!o.id) continue;
     o.dihapus = String(o.dihapus).toUpperCase() === 'TRUE' ? 'TRUE' : 'FALSE';
+    o.contoh = String(o.contoh).toUpperCase() === 'TRUE' ? 'TRUE' : 'FALSE';
     hasil.push(o);
   }
   REQ_.data[tab] = hasil;
   return hasil;
 }
 
-/** Baris yang belum dihapus. */
 function aktif_(tab) {
   return bacaSemua_(tab).filter(function (r) { return r.dihapus !== 'TRUE'; });
 }
@@ -127,7 +138,7 @@ function wajibAda_(tab, id, label) {
   return r;
 }
 
-/** Peta id → baris (termasuk yang dihapus, agar nama tetap tampil di riwayat). Di-cache per eksekusi. */
+/** Peta id → baris (termasuk yang dihapus, agar nama tetap tampil di riwayat). */
 function petaId_(tab) {
   if (REQ_.peta[tab]) return REQ_.peta[tab];
   var m = {};
@@ -138,7 +149,7 @@ function petaId_(tab) {
 
 /* ---------- Kunci (LockService, reentrant) ---------- */
 
-var KUNCI_ = { dalam: 0, lock: null };
+var KUNCI_ = { dalam: 0 };
 
 function dgnKunci_(fn) {
   if (KUNCI_.dalam > 0) {
@@ -152,12 +163,10 @@ function dgnKunci_(fn) {
     throw galat_('Server sedang sibuk menyimpan data lain. Coba lagi beberapa detik lagi.');
   }
   KUNCI_.dalam = 1;
-  KUNCI_.lock = lock;
   try {
     return fn();
   } finally {
     KUNCI_.dalam = 0;
-    KUNCI_.lock = null;
     SpreadsheetApp.flush();
     lock.releaseLock();
   }
@@ -168,50 +177,40 @@ function dgnKunci_(fn) {
 function sekarangIso_() { return Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd'T'HH:mm:ss"); }
 function hariIni_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
 
-function tambah_(tab, data) {
-  return dgnKunci_(function () {
-    var sh = lembar_(tab);
-    var head = kepala_(tab);
-    var now = sekarangIso_();
-    var o = {};
-    SKEMA[tab].forEach(function (k) { o[k] = data[k] === undefined ? '' : data[k]; });
-    o.id = Utilities.getUuid();
-    o.dibuat_pada = now;
-    o.diubah_pada = now;
-    o.dihapus = 'FALSE';
-    var baris = head.map(function (h) { return aman_(o[h]); });
-    var r = sh.getLastRow() + 1;
-    sh.getRange(r, 1, 1, head.length).setNumberFormat('@').setValues([baris]);
-    var simpan = {};
-    head.forEach(function (h) { simpan[h] = o[h] === undefined ? '' : String(o[h]); });
-    if (REQ_.data[tab]) REQ_.data[tab].push(simpan);
-    delete REQ_.peta[tab];
-    return simpan;
-  });
+function barisBaru_(tab, data, now) {
+  var o = {};
+  SKEMA[tab].forEach(function (k) { o[k] = data[k] === undefined ? '' : data[k]; });
+  o.id = Utilities.getUuid();
+  o.dibuat_pada = now;
+  o.diubah_pada = now;
+  o.dihapus = 'FALSE';
+  o.contoh = REQ_.contoh ? 'TRUE' : 'FALSE';
+  return o;
 }
 
-/** Tambah banyak baris sekaligus (satu kali tulis) — dipakai impor. */
+function tambah_(tab, data) {
+  return tambahBanyak_(tab, [data])[0];
+}
+
+/** Tambah banyak baris sekaligus (satu kali tulis). */
 function tambahBanyak_(tab, daftar) {
   if (!daftar.length) return [];
   return dgnKunci_(function () {
     var sh = lembar_(tab);
     var head = kepala_(tab);
     var now = sekarangIso_();
-    var hasil = daftar.map(function (data) {
-      var o = {};
-      SKEMA[tab].forEach(function (k) { o[k] = data[k] === undefined ? '' : data[k]; });
-      o.id = Utilities.getUuid();
-      o.dibuat_pada = now;
-      o.diubah_pada = now;
-      o.dihapus = 'FALSE';
-      return o;
-    });
+    var hasil = daftar.map(function (d) { return barisBaru_(tab, d, now); });
     var r = sh.getLastRow() + 1;
     sh.getRange(r, 1, hasil.length, head.length).setNumberFormat('@')
       .setValues(hasil.map(function (o) { return head.map(function (h) { return aman_(o[h]); }); }));
-    delete REQ_.data[tab];
+    var simpan = hasil.map(function (o) {
+      var x = {};
+      head.forEach(function (h) { x[h] = o[h] === undefined ? '' : String(o[h]); });
+      return x;
+    });
+    if (REQ_.data[tab]) simpan.forEach(function (x) { REQ_.data[tab].push(x); });
     delete REQ_.peta[tab];
-    return hasil;
+    return simpan;
   });
 }
 
@@ -246,21 +245,47 @@ function hapusLunak_(tab, id) {
   return ubah_(tab, id, { dihapus: 'TRUE' });
 }
 
-/* ---------- Pengaturan (kunci-nilai) ---------- */
+/**
+ * Buang baris dari tab menurut penyaring (dipakai untuk menghapus data contoh dan mengarsipkan absensi).
+ * Mengembalikan baris yang dibuang.
+ */
+function buangBaris_(tab, saring) {
+  return dgnKunci_(function () {
+    var sh = lembar_(tab);
+    var head = kepala_(tab);
+    var last = sh.getLastRow();
+    if (last < 2) return [];
+    var rng = sh.getRange(2, 1, last - 1, head.length);
+    var nilai = rng.getValues();
+    var tetap = [], buang = [];
+    nilai.forEach(function (baris) {
+      var o = {};
+      head.forEach(function (h, j) { o[h] = normal_(h, baris[j]); });
+      if (o.id && saring(o)) buang.push(o); else tetap.push(baris);
+    });
+    if (!buang.length) return [];
+    rng.clearContent();
+    if (tetap.length) sh.getRange(2, 1, tetap.length, head.length).setNumberFormat('@').setValues(tetap);
+    delete REQ_.data[tab];
+    delete REQ_.peta[tab];
+    return buang;
+  });
+}
+
+/* ---------- Pengaturan sekolah (kunci-nilai di tab Sekolah) ---------- */
 
 function ambilSetelan_(kunci, bawaan) {
-  var rows = aktif_('Pengaturan');
+  var rows = aktif_('Sekolah');
   for (var i = 0; i < rows.length; i++) if (rows[i].kunci === kunci) return rows[i].nilai;
   return bawaan === undefined ? '' : bawaan;
 }
 
 function simpanSetelan_(kunci, nilai) {
   return dgnKunci_(function () {
-    delete REQ_.data.Pengaturan;
-    var rows = aktif_('Pengaturan');
+    var rows = aktif_('Sekolah');
     for (var i = 0; i < rows.length; i++) {
-      if (rows[i].kunci === kunci) return ubah_('Pengaturan', rows[i].id, { nilai: String(nilai) });
+      if (rows[i].kunci === kunci) return ubah_('Sekolah', rows[i].id, { nilai: String(nilai) });
     }
-    return tambah_('Pengaturan', { kunci: kunci, nilai: String(nilai) });
+    return tambah_('Sekolah', { kunci: kunci, nilai: String(nilai) });
   });
 }

@@ -328,23 +328,35 @@ function sel(name, pilihan, value, opsi) {
   </select>`;
 }
 function opsiLabel(jenis, daftar) { return daftar.map(v => [v, lbl(jenis, v)]); }
-function opsiKelas() { return S.ref.kelas.map(k => [k.id, k.nama]); }
-function opsiStaf(peran) { return S.ref.staf.filter(u => !peran || peran.indexOf(u.peran) >= 0).map(u => [u.id, u.nama + ' (' + lbl('peran', u.peran) + ')']); }
+function opsiPilihan(jenis) { return opsiLabel(jenis, S.ref.pilihan[jenis] || []); }
+
+/* ---------- Pencarian nama dari data referensi ---------- */
+function refNama(jenis, id) {
+  if (!id) return '';
+  const r = (S.ref[jenis] || []).find(x => x.id === id);
+  if (!r) return '';
+  return jenis === 'kasus' ? r.kode + ' · ' + r.judul : jenis === 'program' ? r.kegiatan : r.nama;
+}
+function kelasSiswa(siswaId) {
+  const s = S.ref.siswa.find(x => x.id === siswaId);
+  return s ? refNama('kelas', s.kelas_id) : '';
+}
+function opsiRef(jenis) {
+  if (jenis === 'kelas') return S.ref.kelas.map(k => [k.id, k.nama]);
+  if (jenis === 'guru') return S.ref.guru.map(g => [g.id, g.nama + (g.jabatan ? ' — ' + g.jabatan : '')]);
+  if (jenis === 'siswa') return S.ref.siswa.filter(s => s.status === 'aktif').map(s => [s.id, `${s.nama} — ${refNama('kelas', s.kelas_id) || '-'} (${s.nis})`]);
+  if (jenis === 'kasus') return S.ref.kasus.map(k => [k.id, `${k.kode} · ${k.judul} (${refNama('siswa', k.siswa_id)})`]);
+  if (jenis === 'kelompok') return S.ref.kelompok.map(g => [g.id, `${g.nama} (${tglPendek(g.tanggal)})`]);
+  if (jenis === 'program') return S.ref.program.map(p => [p.id, `${p.kegiatan} — ${p.semester} ${p.tahun_ajaran}`]);
+  if (jenis === 'template') return S.ref.template.map(t => [t.id, t.nama]);
+  return [];
+}
 
 /** Validasi bawaan browser sebelum kirim; server tetap memvalidasi ulang. */
 function formValid(form) {
-  if (form.checkValidity()) return true;
-  form.reportValidity();
-  return false;
-}
-
-/** Daftar siswa yang boleh dilihat (cache per sesi halaman). */
-async function siswaSaya(segarkan) {
-  if (!S.siswaCache || segarkan) S.siswaCache = await api('siswa.daftar');
-  return S.siswaCache;
-}
-function opsiSiswa(daftar) {
-  return daftar.filter(s => s.status === 'aktif').map(s => [s.id, `${s.nama} — ${s.kelas || '-'} (${s.nis})`]);
+  const terlihat = $$('input, select, textarea', form).filter(el => !el.closest('.sembunyi'));
+  for (const el of terlihat) { if (!el.checkValidity()) { el.reportValidity(); return false; } }
+  return true;
 }
 
 /** Pencarian cepat untuk select panjang. */
@@ -356,5 +368,172 @@ function pasangCariSelect(inputCari, select) {
     select.innerHTML = semua.filter(o => !o.v || o.t.toLowerCase().includes(q))
       .map(o => `<option value="${e(o.v)}" ${o.v === nilai ? 'selected' : ''}>${e(o.t)}</option>`).join('');
   });
+}
+
+/* =========================================================
+ * Formulir dari definisi field.
+ * field: { name, label, tipe: teks|panjang|tanggal|jam|angka|pilihan|ref, opsi, ref, wajib, penuh, maks, baris,
+ *          bantuan, placeholder, bawaan, tampil(data) → bool, cari (untuk ref panjang) }
+ * ========================================================= */
+function htmlField(f, nilai) {
+  const v = nilai !== undefined && nilai !== null && nilai !== '' ? nilai : (f.bawaan !== undefined ? (typeof f.bawaan === 'function' ? f.bawaan() : f.bawaan) : '');
+  const o = { wajib: f.wajib, maks: f.maks, placeholder: f.placeholder, baris: f.baris };
+  let input;
+  if (f.tipe === 'panjang') input = txa(f.name, v, o);
+  else if (f.tipe === 'tanggal') input = inp(f.name, v, Object.assign({ type: 'date' }, o));
+  else if (f.tipe === 'jam') input = inp(f.name, v, Object.assign({ type: 'time' }, o));
+  else if (f.tipe === 'angka') input = inp(f.name, v, Object.assign({ attr: 'inputmode="numeric" pattern="[0-9]*"' }, o));
+  else if (f.tipe === 'pilihan' || f.tipe === 'ref') {
+    const opsi = f.tipe === 'ref' ? opsiRef(f.ref) : (typeof f.opsi === 'function' ? f.opsi() : f.opsi);
+    input = (f.cari ? `<input class="input cari-pilih" data-untuk="f-${f.name}" placeholder="Ketik untuk mencari…" aria-label="Cari ${e(f.label)}" style="margin-bottom:6px">` : '') +
+      sel(f.name, opsi, v, { wajib: f.wajib, kosong: f.wajib ? 'Pilih ' + f.label.toLowerCase() : '—' });
+  } else input = inp(f.name, v, o);
+  return `<div class="bidang ${f.penuh ? 'penuh' : ''}" data-bidang="${f.name}">
+    <label for="f-${f.name}">${e(f.label)}${f.wajib ? ' <span class="wajib">*</span>' : ''}</label>${input}
+    ${f.bantuan ? `<div class="bantuan">${e(f.bantuan)}</div>` : ''}</div>`;
+}
+
+function formDariDef(fields, nilai, kolomTiga) {
+  nilai = nilai || {};
+  return `<div class="form-grid ${kolomTiga ? 'tiga' : ''}">${fields.map(f => htmlField(f, nilai[f.name])).join('')}</div>`;
+}
+
+/** Pasang perilaku formulir: pencarian select, tampil/sembunyi field bersyarat. */
+function pasangForm(wadah, fields) {
+  $$('.cari-pilih', wadah).forEach(c => pasangCariSelect(c, $('#' + c.getAttribute('data-untuk'), wadah)));
+  const perbarui = () => {
+    const d = dataFormMentah(wadah);
+    fields.forEach(f => {
+      if (!f.tampil) return;
+      const b = $(`[data-bidang="${f.name}"]`, wadah);
+      if (b) b.classList.toggle('sembunyi', !f.tampil(d));
+    });
+  };
+  wadah.addEventListener('change', perbarui);
+  perbarui();
+}
+function dataFormMentah(wadah) {
+  const o = {};
+  $$('input, select, textarea', wadah).forEach(el => { if (el.name) o[el.name] = el.type === 'checkbox' ? el.checked : el.value; });
+  return o;
+}
+
+/** Dialog formulir umum. simpan(data) → Promise. */
+function dialogForm(o) {
+  const d = bukaDialog({
+    judul: o.judul, lebar: o.lebar !== false,
+    isi: `${o.pengantar || ''}<form id="form-dialog" novalidate>${formDariDef(o.fields, o.nilai, o.tiga)}${o.tambahan || ''}</form>`,
+    kaki: `<button class="tombol sekunder" data-tutup>Batal</button><button class="tombol" id="simpan-dialog">${ik('check')} ${e(o.tombolSimpan || 'Simpan')}</button>`
+  });
+  const f = $('#form-dialog', d);
+  pasangForm(f, o.fields);
+  if (o.setelahBuka) o.setelahBuka(d);
+  $('#simpan-dialog', d).onclick = async ev => {
+    if (!formValid(f)) return;
+    const data = dataForm(f);
+    if (o.nilai && o.nilai.id) data.id = o.nilai.id;
+    try {
+      await denganMuat(ev.currentTarget, () => o.simpan(data, d));
+      tutupDialog();
+      toast(o.pesanSukses || 'Data tersimpan.', 'sukses');
+      if (o.selesai) o.selesai();
+    } catch (err) { galat(err); }
+  };
+  return d;
+}
+
+/** Simpan entitas lewat CRUD umum, lalu segarkan data referensi bila perlu. */
+async function simpanEntitas(tab, data, segarkanRef) {
+  const r = await api('data.simpan', { tab, data });
+  if (segarkanRef) await muatRef();
+  return r;
+}
+async function hapusEntitas(tab, id, nama, segarkanRef) {
+  if (!await konfirmasi('Hapus data', `${nama} akan ditandai terhapus. Lanjutkan?`, { tombol: 'Hapus', bahaya: true })) return false;
+  try {
+    await api('data.hapus', { tab, id });
+    if (segarkanRef) await muatRef();
+    toast('Data dihapus.', 'sukses');
+    return true;
+  } catch (err) { galat(err); return false; }
+}
+
+/* =========================================================
+ * Halaman entitas umum: daftar + cari + filter + tambah/ubah/hapus.
+ * def: { tab, judul, deskripsi, tombolTambah, kolom, fields, filter:[{name,label,opsi,cocok}], cari(r),
+ *        urut(a,b), muat() (opsional), refSetelahSimpan, aksi(r) html tambahan, pasangAksi(el, baris, segarkan),
+ *        nilaiBaru() bawaan form, kosong }
+ * ========================================================= */
+async function halamanEntitas(el, def) {
+  let data = def.muat ? await def.muat() : await api('data.daftar', { tab: def.tab });
+  if (def.urut) data.sort(def.urut);
+  const st = { q: '', hal: 1 };
+  (def.filter || []).forEach(f => { st[f.name] = f.bawaan || ''; });
+  el.innerHTML = kepalaHal(def.judul, def.deskripsi, `${def.aksiKepala || ''}<button class="tombol" id="tambah-entitas">${ik('plus')} ${e(def.tombolTambah || 'Tambah')}</button>`) +
+    (def.ringkasan ? `<div id="ringkasan-entitas"></div>` : '') +
+    `<div class="kartu"><div class="kartu-isi" style="padding-bottom:0"><div class="alat">
+      <div class="input-cari">${ik('search')}<input class="input" id="cari-entitas" placeholder="Cari…" aria-label="Cari"></div>
+      ${(def.filter || []).map(f => sel('flt-' + f.name, typeof f.opsi === 'function' ? f.opsi() : f.opsi, st[f.name], { kosong: f.label, attr: `aria-label="${e(f.label)}"` })).join('')}
+    </div></div><div id="daftar-entitas"></div></div>`;
+  const per = 25;
+  const segarkan = async () => {
+    data = def.muat ? await def.muat() : await api('data.daftar', { tab: def.tab });
+    if (def.urut) data.sort(def.urut);
+    gambar();
+  };
+  const bukaForm = r => def.form ? def.form(r, segarkan) : dialogForm({
+    judul: (r ? 'Ubah ' : 'Tambah ') + def.label, fields: def.fields, nilai: r || (def.nilaiBaru ? def.nilaiBaru() : {}),
+    tiga: def.tiga, pengantar: def.pengantarForm,
+    simpan: data => simpanEntitas(def.tab, data, def.refSetelahSimpan), selesai: segarkan
+  });
+  function gambar() {
+    const q = st.q.toLowerCase();
+    const hasil = data.filter(r => (!q || (def.cari ? def.cari(r) : JSON.stringify(r)).toLowerCase().includes(q)) &&
+      (def.filter || []).every(f => !st[f.name] || (f.cocok ? f.cocok(r, st[f.name]) : r[f.name] === st[f.name])));
+    if (def.ringkasan) $('#ringkasan-entitas').innerHTML = def.ringkasan(hasil, data);
+    const maksHal = Math.max(1, Math.ceil(hasil.length / per));
+    if (st.hal > maksHal) st.hal = maksHal;
+    const potong = hasil.slice((st.hal - 1) * per, st.hal * per);
+    const w = $('#daftar-entitas');
+    w.innerHTML = tabel(def.kolom.concat([{ label: '', kelas: 'aksi', isi: r => `${def.aksi ? def.aksi(r) : ''}
+      <button class="tombol sekunder kecil" data-ubah="${e(r.id)}">${ik('edit', 'kecil')} Ubah</button>
+      <button class="tombol hantu kecil ikon-saja" data-hapus="${e(r.id)}" aria-label="Hapus">${ik('trash', 'kecil')}</button>` }]),
+      potong, { klik: !!def.buka, kosong: data.length ? 'Tidak ada data yang cocok.' : (def.kosong || 'Belum ada data.') }) + paginasi(hasil.length, st.hal, per);
+    if (def.buka) pasangKlikBaris(w, potong, def.buka);
+    $$('[data-ubah]', w).forEach(b => b.onclick = () => bukaForm(data.find(r => r.id === b.getAttribute('data-ubah'))));
+    $$('[data-hapus]', w).forEach(b => b.onclick = async () => {
+      const r = data.find(x => x.id === b.getAttribute('data-hapus'));
+      if (await hapusEntitas(def.tab, r.id, def.namaBaris ? def.namaBaris(r) : def.label, def.refSetelahSimpan)) segarkan();
+    });
+    $$('[data-hal]', w).forEach(b => b.onclick = () => { st.hal = Number(b.getAttribute('data-hal')); gambar(); });
+    if (def.pasangAksi) def.pasangAksi(w, data, segarkan);
+  }
+  $('#tambah-entitas').onclick = () => bukaForm(null);
+  $('#cari-entitas').oninput = ev => { st.q = ev.target.value.trim(); st.hal = 1; gambar(); };
+  (def.filter || []).forEach(f => { $('#f-flt-' + f.name, el).onchange = ev => { st[f.name] = ev.target.value; st.hal = 1; gambar(); }; });
+  gambar();
+  if (S.param && S.param.baru) bukaForm(null);
+  return { segarkan, bukaForm };
+}
+
+/** Pemilih peserta (centang banyak siswa) dengan filter kelas dan pencarian. */
+function pemilihSiswa(terpilih) {
+  terpilih = terpilih || {};
+  return `<div class="pemilih-siswa"><div class="alat" style="margin-bottom:8px">
+      <div class="input-cari">${ik('search')}<input class="input" id="cari-peserta" placeholder="Cari siswa" aria-label="Cari siswa"></div>
+      ${sel('kelas-peserta', opsiRef('kelas'), '', { kosong: 'Semua kelas', attr: 'aria-label="Filter kelas"' })}</div>
+    <div class="daftar-centang" id="daftar-peserta">${S.ref.siswa.filter(s => s.status === 'aktif').map(s => `<label class="centang-siswa" data-kelas="${e(s.kelas_id)}" data-nama="${e(s.nama.toLowerCase())}">
+      <input type="checkbox" value="${e(s.id)}" ${terpilih[s.id] ? 'checked' : ''}> <span>${e(s.nama)}</span><small>${e(refNama('kelas', s.kelas_id))}</small></label>`).join('') ||
+      '<p class="teks-sek kecil">Belum ada data siswa.</p>'}</div></div>`;
+}
+function pasangPemilihSiswa(wadah, onUbah) {
+  const saring = () => {
+    const q = $('#cari-peserta', wadah).value.toLowerCase(), k = $('#f-kelas-peserta', wadah).value;
+    $$('.centang-siswa', wadah).forEach(l => l.classList.toggle('sembunyi',
+      (q && !l.getAttribute('data-nama').includes(q)) || (k && l.getAttribute('data-kelas') !== k)));
+  };
+  $('#cari-peserta', wadah).oninput = saring;
+  $('#f-kelas-peserta', wadah).onchange = saring;
+  if (onUbah) $('#daftar-peserta', wadah).addEventListener('change', onUbah);
 }
 </script>

@@ -1,0 +1,506 @@
+<script>
+/* =========================================================
+ * SIMBA BK (versi lengkap) — Data Master & Kehadiran:
+ * Data Kelas, Siswa & Biodata, Absensi Siswa, Data Guru, Data Kasus, Jadwal Konseling.
+ * ========================================================= */
+
+/* ==================== DATA KELAS ==================== */
+HALAMAN.kelas = el => halamanEntitas(el, {
+  tab: 'Kelas', label: 'kelas', judul: 'Data Kelas', deskripsi: 'Nama kelas, tingkat, jurusan, wali kelas, dan jumlah siswa.',
+  tombolTambah: 'Tambah kelas', refSetelahSimpan: true, urut: (a, b) => a.nama.localeCompare(b.nama),
+  cari: r => r.nama + ' ' + r.jurusan, namaBaris: r => 'Kelas ' + r.nama,
+  filter: [{ name: 'tingkat', label: 'Semua tingkat', opsi: () => S.ref.pilihan.tingkat.map(t => [t, 'Tingkat ' + t]) }],
+  kolom: [
+    { label: 'Kelas', utama: true, isi: r => `<b>${e(r.nama)}${lencanaContoh(r)}</b><span>Tingkat ${e(r.tingkat)} · ${e(r.jurusan)}</span>` },
+    { label: 'Wali kelas', isi: r => e(refNama('guru', r.wali_kelas_id) || '—') },
+    { label: 'Jumlah siswa', isi: r => e(S.ref.siswa.filter(s => s.kelas_id === r.id && s.status === 'aktif').length) },
+    { label: 'Tahun ajaran', isi: r => e(r.tahun_ajaran || '—') }
+  ],
+  fields: [
+    { name: 'nama', label: 'Nama kelas', wajib: true, maks: 40, placeholder: 'Contoh: XI KI 1' },
+    { name: 'tingkat', label: 'Tingkat', tipe: 'pilihan', opsi: () => S.ref.pilihan.tingkat.map(t => [t, t]), wajib: true },
+    { name: 'jurusan', label: 'Jurusan', wajib: true, maks: 60, tipe: S.ref.jurusan.length ? 'pilihan' : 'teks', opsi: () => S.ref.jurusan.map(j => [j, j]),
+      bantuan: S.ref.jurusan.length ? '' : 'Daftar jurusan bisa diatur di Data Sekolah › Jurusan.' },
+    { name: 'wali_kelas_id', label: 'Wali kelas', tipe: 'ref', ref: 'guru', bantuan: 'Diambil dari menu Data Guru.' },
+    { name: 'tahun_ajaran', label: 'Tahun ajaran', maks: 9, bawaan: () => S.ref.sekolah.tahun_ajaran }
+  ]
+});
+
+/* ==================== DATA GURU ==================== */
+HALAMAN.guru = el => halamanEntitas(el, {
+  tab: 'Guru', label: 'guru', judul: 'Data Guru', deskripsi: 'Data guru dan wali kelas (hanya data, bukan akun login).',
+  tombolTambah: 'Tambah guru', refSetelahSimpan: true, urut: (a, b) => a.nama.localeCompare(b.nama),
+  cari: r => [r.nama, r.nip, r.mapel, r.jabatan].join(' '), namaBaris: r => r.nama,
+  kolom: [
+    { label: 'Nama', utama: true, isi: r => `<b>${e(r.nama)}${lencanaContoh(r)}</b><span>${r.nip ? 'NIP ' + e(r.nip) : 'NIP —'}</span>` },
+    { label: 'Mata pelajaran', isi: r => e(r.mapel || '—') },
+    { label: 'Jabatan', isi: r => e(r.jabatan || '—') + (S.ref.kelas.filter(k => k.wali_kelas_id === r.id).length
+      ? ' <span class="kecil teks-sek">(' + e(S.ref.kelas.filter(k => k.wali_kelas_id === r.id).map(k => k.nama).join(', ')) + ')</span>' : '') },
+    { label: 'Telepon', isi: r => e(r.telepon || '—') }
+  ],
+  fields: [
+    { name: 'nama', label: 'Nama lengkap & gelar', wajib: true, maks: 100, penuh: true },
+    { name: 'nip', label: 'NIP', maks: 30 },
+    { name: 'mapel', label: 'Mata pelajaran', maks: 80 },
+    { name: 'jabatan', label: 'Jabatan', maks: 60, placeholder: 'Wali Kelas / Guru Mapel / Wakil Kepala…' },
+    { name: 'telepon', label: 'Telepon', maks: 20 }
+  ]
+});
+
+/* ==================== SISWA & BIODATA ==================== */
+const FIELD_SISWA = [
+  { name: 'nis', label: 'NIS', tipe: 'angka', wajib: true, maks: 20 },
+  { name: 'nisn', label: 'NISN', tipe: 'angka', maks: 20 },
+  { name: 'nama', label: 'Nama lengkap', wajib: true, maks: 100, penuh: true },
+  { name: 'jenis_kelamin', label: 'Jenis kelamin', tipe: 'pilihan', opsi: [['L', 'Laki-laki'], ['P', 'Perempuan']], wajib: true },
+  { name: 'kelas_id', label: 'Kelas', tipe: 'ref', ref: 'kelas', wajib: true },
+  { name: 'tempat_lahir', label: 'Tempat lahir', maks: 60 },
+  { name: 'tanggal_lahir', label: 'Tanggal lahir', tipe: 'tanggal' },
+  { name: 'alamat', label: 'Alamat', tipe: 'panjang', maks: 300, baris: 2, penuh: true },
+  { name: 'telepon', label: 'Telepon siswa', maks: 20 },
+  { name: 'status', label: 'Status', tipe: 'pilihan', opsi: () => opsiPilihan('status_siswa'), wajib: true, bawaan: 'aktif' },
+  { name: 'nama_ayah', label: 'Nama ayah', maks: 100 },
+  { name: 'nama_ibu', label: 'Nama ibu', maks: 100 },
+  { name: 'telepon_ortu', label: 'Telepon orang tua', maks: 20 },
+  { name: 'pekerjaan_ortu', label: 'Pekerjaan orang tua', maks: 100 }
+];
+
+function formSiswa(s, selesai) {
+  dialogForm({
+    judul: s ? 'Ubah biodata siswa' : 'Tambah siswa', fields: FIELD_SISWA, nilai: s || {}, tiga: true,
+    simpan: async data => { const r = await api('siswa.simpan', data); await muatRef(); return r; },
+    selesai
+  });
+}
+
+HALAMAN.siswa = async (el, p) => {
+  const data = await api('siswa.daftar');
+  const st = { q: '', kelas: '', status: 'aktif', perlu: p.perlu ? 'ya' : '', hal: 1 };
+  el.innerHTML = kepalaHal('Siswa & Biodata', 'Biodata siswa per kelas, data orang tua, dan riwayat layanan BK.',
+    `<button class="tombol sekunder" id="impor-siswa">${ik('upload')} Impor dari Excel</button>
+     <button class="tombol" id="tambah-siswa">${ik('plus')} Tambah siswa</button>`) +
+  `<div class="kartu"><div class="kartu-isi" style="padding-bottom:0"><div class="alat">
+    <div class="input-cari">${ik('search')}<input class="input" id="cari-siswa" placeholder="Cari nama, NIS, atau NISN" aria-label="Cari siswa"></div>
+    ${sel('kelas', opsiRef('kelas'), '', { kosong: 'Semua kelas', attr: 'aria-label="Filter kelas"' })}
+    ${sel('status', opsiPilihan('status_siswa'), 'aktif', { kosong: 'Semua status', attr: 'aria-label="Filter status"' })}
+    ${sel('perlu', [['ya', 'Perlu pendampingan']], st.perlu, { kosong: 'Semua siswa', attr: 'aria-label="Filter pendampingan"' })}
+  </div></div><div id="daftar-siswa"></div></div>`;
+  const per = 25;
+  function gambar() {
+    const q = st.q.toLowerCase();
+    const hasil = data.filter(s => (!q || (s.nama + ' ' + s.nis + ' ' + s.nisn).toLowerCase().includes(q)) &&
+      (!st.kelas || s.kelas_id === st.kelas) && (!st.status || s.status === st.status) && (!st.perlu || s.perlu.length));
+    const potong = hasil.slice((st.hal - 1) * per, st.hal * per);
+    const w = $('#daftar-siswa');
+    w.innerHTML = tabel([
+      { label: 'Siswa', utama: true, isi: s => `<b>${e(s.nama)}${lencanaContoh(s)}</b><span>NIS ${e(s.nis)}${s.nisn ? ' · NISN ' + e(s.nisn) : ''}</span>` },
+      { label: 'L/P', isi: s => e(s.jenis_kelamin) },
+      { label: 'Kelas', isi: s => e(s.kelas || '—') },
+      { label: 'Pendampingan', isi: s => s.perlu.length ? s.perlu.map(a => lencana(a, /Alpa|menurun/.test(a) ? 'merah' : 'kuning')).join(' ') : '<span class="teks-sek">—</span>' },
+      { label: 'Status', isi: s => lencanaStatus('status_siswa', s.status) },
+      { label: '', kelas: 'aksi', isi: s => `<button class="tombol sekunder kecil" data-profil="${e(s.id)}">Profil</button>` }
+    ], potong, { klik: true, kosong: data.length ? 'Tidak ada siswa yang cocok.' : 'Belum ada data siswa. Tambah satu per satu atau impor dari Excel.', ikonKosong: 'users' }) +
+      paginasi(hasil.length, st.hal, per);
+    pasangKlikBaris(w, potong, s => navigasi('siswa-profil', { id: s.id }));
+    $$('[data-profil]', w).forEach(b => b.onclick = () => navigasi('siswa-profil', { id: b.getAttribute('data-profil') }));
+    $$('[data-hal]', w).forEach(b => b.onclick = () => { st.hal = Number(b.getAttribute('data-hal')); gambar(); });
+  }
+  $('#cari-siswa').oninput = ev => { st.q = ev.target.value.trim(); st.hal = 1; gambar(); };
+  ['kelas', 'status', 'perlu'].forEach(k => $('#f-' + k, el).onchange = ev => { st[k] = ev.target.value; st.hal = 1; gambar(); });
+  $('#tambah-siswa').onclick = () => formSiswa(null, () => navigasi('siswa'));
+  $('#impor-siswa').onclick = dialogImpor;
+  gambar();
+};
+
+HALAMAN['siswa-profil'] = async (el, p) => {
+  const d = await api('siswa.profil', { id: p.id });
+  const s = d.siswa, a = d.absensi.rekap;
+  setJudul('Profil Siswa');
+  const tabs = [['biodata', 'Biodata'], ['absensi', 'Absensi'], ['kasus', `Kasus <span class="n">${d.kasus.length}</span>`],
+    ['layanan', `Layanan <span class="n">${d.konseling.length + d.kelompok.length}</span>`], ['asesmen', `Asesmen <span class="n">${d.asesmen.length}</span>`],
+    ['progres', `Progres <span class="n">${d.progres.length}</span>`]];
+  el.innerHTML = `<a class="kembali" onclick="navigasi('siswa')">${ik('kiri', 'kecil')} Kembali ke daftar siswa</a>
+  <div class="kartu" style="margin-bottom:16px"><div class="kartu-isi" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+    <div class="avatar" style="width:56px;height:56px;font-size:19px">${e(inisial(s.nama))}</div>
+    <div style="flex:1;min-width:200px"><h1>${e(s.nama)}${lencanaContoh(s)}</h1>
+      <div class="teks-sek">NIS ${e(s.nis)}${s.nisn ? ' · NISN ' + e(s.nisn) : ''} · ${e(s.kelas || 'Tanpa kelas')} ${s.jurusan ? '· ' + e(s.jurusan) : ''}</div>
+      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${lencanaStatus('status_siswa', s.status)} ${s.perlu.map(x => lencana(x, 'merah')).join(' ')}</div></div>
+    <div class="aksi-baris"><button class="tombol sekunder" id="ubah-siswa">${ik('edit')} Ubah</button>
+      <button class="tombol sekunder" id="hapus-siswa">${ik('trash')} Hapus</button>
+      <button class="tombol" onclick="navigasi('kasus',{baru:true,siswa_id:'${e(s.id)}'})">${ik('folder')} Catat kasus</button></div></div></div>
+  <div class="tab-bar">${tabs.map((t, i) => `<button data-tab="${t[0]}" class="${i ? '' : 'aktif'}">${t[1]}</button>`).join('')}</div><div id="isi-tab"></div>`;
+  const isi = {
+    biodata: () => `<div class="grid-2">
+      ${kartu('Data pribadi', `<dl class="dl"><dt>Nama lengkap</dt><dd>${e(s.nama)}</dd><dt>Jenis kelamin</dt><dd>${e(lbl('jk', s.jenis_kelamin))}</dd>
+        <dt>Tempat, tanggal lahir</dt><dd>${e(s.tempat_lahir || '—')}${s.tanggal_lahir ? ', ' + e(tglPanjang(s.tanggal_lahir)) : ''}</dd>
+        <dt>Alamat</dt><dd>${e(s.alamat || '—')}</dd><dt>Telepon</dt><dd>${e(s.telepon || '—')}</dd>
+        <dt>Kelas</dt><dd>${e(s.kelas || '—')} · wali kelas ${e(s.wali_kelas || '—')}</dd></dl>`, { ikon: 'user' })}
+      ${kartu('Orang tua', `<dl class="dl"><dt>Nama ayah</dt><dd>${e(s.nama_ayah || '—')}</dd><dt>Nama ibu</dt><dd>${e(s.nama_ibu || '—')}</dd>
+        <dt>Telepon</dt><dd>${e(s.telepon_ortu || '—')}</dd><dt>Pekerjaan</dt><dd>${e(s.pekerjaan_ortu || '—')}</dd></dl>`, { ikon: 'users' })}</div>`,
+    absensi: () => kartu(`Kehadiran ${tglPendek(d.absensi.periode.mulai)} – ${tglPendek(d.absensi.periode.selesai)}`,
+      `<div class="ringkas-grid">${['H', 'S', 'I', 'A'].map(k => `<div><b>${a[k]}</b><span>${lbl('status_absen', k)}</span></div>`).join('')}</div>`, { ikon: 'absen' }),
+    kasus: () => kartu('', tabel([
+      { label: 'Kasus', utama: true, isi: k => `<b>${e(k.kode)} · ${e(k.judul)}</b><span>${e(tglPanjang(k.tanggal))} · ${e(lbl('sumber_kasus', k.sumber))}</span>` },
+      { label: 'Bidang', isi: k => e(lbl('bidang', k.bidang)) },
+      { label: 'Tingkat', isi: k => lencanaStatus('tingkat_kasus', k.tingkat) },
+      { label: 'Status', isi: k => lencanaStatus('status_kasus', k.status) }
+    ], d.kasus, { klik: true, kosong: 'Belum ada kasus.' }), { tanpaPadding: true }),
+    layanan: () => kartu('Konseling individual', tabel([
+      { label: 'Sesi', utama: true, isi: x => `<b>${e(x.kode)}</b><span>${e(tglPanjang(x.tanggal))} · ${e(x.jam_mulai)}</span>` },
+      { label: 'Bidang', isi: x => e(lbl('bidang', x.bidang)) }, { label: 'Kasus', isi: x => e(x.kasus_kode || '—') },
+      { label: 'Status', isi: x => lencanaStatus('status_konseling', x.status) }
+    ], d.konseling, { klik: true, kosong: 'Belum ada sesi konseling.' }), { tanpaPadding: true, ikon: 'chat' }) +
+      `<div class="jarak">${kartu('Bimbingan kelompok', d.kelompok.length ? d.kelompok.map(g => `<div class="daftar-item"><div class="isi"><b>${e(g.nama)}</b>
+        <div class="kecil teks-sek">${e(tglPanjang(g.tanggal))} · ${e(g.topik)}</div></div>${lencanaStatus('kehadiran', g.kehadiran)}</div>`).join('') : kosong('Belum mengikuti bimbingan kelompok.'), { ikon: 'users' })}</div>`,
+    asesmen: () => kartu('', tabel([
+      { label: 'Asesmen', utama: true, isi: h => `<b>${e(h.template)}</b><span>${e(tglPanjang(h.tanggal))}</span>` },
+      ...['pribadi', 'sosial', 'belajar', 'karier'].map(b => ({ label: lbl('bidang', b), isi: h => h['skor_' + b] === '' ? '—' : e(h['skor_' + b]) + '%' })),
+      { label: 'Kebutuhan utama', isi: h => e(lbl('bidang', h.kebutuhanUtama)) }
+    ], d.asesmen, { kosong: 'Belum ada hasil asesmen.' }) + `<p class="kecil teks-sek" style="padding:0 16px 14px">Skor menunjukkan besarnya kebutuhan layanan per bidang, bukan diagnosis psikologis.</p>`, { tanpaPadding: true }),
+    progres: () => kartu('', d.progres.length ? d.progres.map(x => `<div class="daftar-item"><div class="isi"><b>${e(x.periode)} · ${e(lbl('bidang', x.bidang))}</b>
+      <div class="kecil teks-sek">${e(x.catatan || '')}</div></div>${lencanaStatus('kondisi', x.kondisi)}</div>`).join('') : kosong('Belum ada catatan progres.'))
+  };
+  function bukaTab(t) {
+    $$('[data-tab]', el).forEach(b => b.classList.toggle('aktif', b.getAttribute('data-tab') === t));
+    $('#isi-tab').innerHTML = isi[t]();
+    if (t === 'kasus') pasangKlikBaris($('#isi-tab'), d.kasus, k => navigasi('kasus-detail', { id: k.id }));
+    if (t === 'layanan') pasangKlikBaris($('#isi-tab'), d.konseling, x => navigasi('konseling-detail', { id: x.id }));
+  }
+  $$('[data-tab]', el).forEach(b => b.onclick = () => bukaTab(b.getAttribute('data-tab')));
+  bukaTab('biodata');
+  $('#ubah-siswa').onclick = () => formSiswa(s, () => navigasi('siswa-profil', p));
+  $('#hapus-siswa').onclick = async () => {
+    if (!await konfirmasi('Hapus siswa', `Data ${s.nama} ditandai terhapus. Riwayat layanan tetap tersimpan. Lanjutkan?`, { tombol: 'Hapus', bahaya: true })) return;
+    try { await api('siswa.hapus', { id: s.id }); await muatRef(); toast('Siswa dihapus.', 'sukses'); navigasi('siswa'); } catch (err) { galat(err); }
+  };
+};
+
+function dialogImpor() {
+  const d = bukaDialog({
+    judul: 'Impor siswa dari Excel', lebar: true,
+    isi: `<div class="pemberitahuan">${ik('info')}<div>Salin baris dari Excel lalu tempel di bawah. Urutan kolom:<br>
+      <b>NIS · NISN · Nama · JK (L/P) · Tempat lahir · Tanggal lahir · Kelas · Alamat · Telepon · Nama ayah · Nama ibu · Telepon ortu · Pekerjaan ortu</b><br>
+      Tanggal lahir boleh 2008-05-17 atau 17/05/2008. Nama kelas harus sama dengan Data Kelas. Baris judul diabaikan.</div></div>
+      <textarea class="input" id="teks-impor" rows="9" placeholder="Tempel data di sini…" style="font-family:ui-monospace,Consolas,monospace;font-size:12.5px" aria-label="Data impor"></textarea>
+      <div id="hasil-impor" style="margin-top:12px"></div>`,
+    kaki: `<button class="tombol sekunder" data-tutup>Tutup</button>
+      <button class="tombol sekunder" id="periksa-impor">${ik('eye')} Periksa</button>
+      <button class="tombol" id="jalankan-impor" disabled>${ik('upload')} Impor baris valid</button>`
+  });
+  const tampil = (r, disimpan) => {
+    $('#hasil-impor').innerHTML = `<div class="pemberitahuan ${r.gagal.length ? 'kuning' : ''}">${ik(r.gagal.length ? 'alert' : 'check')}<div>
+      ${disimpan ? `<b>${r.disimpan} siswa berhasil diimpor.</b>` : `<b>${r.valid} dari ${r.total} baris valid.</b>`}
+      ${r.gagal.length ? ` ${r.gagal.length} baris bermasalah:` : ''}</div></div>
+      ${r.gagal.length ? `<div style="max-height:200px;overflow:auto">${tabel([{ label: 'Baris', isi: g => e(g.baris) }, { label: 'Masalah', isi: g => e(g.pesan) }], r.gagal)}</div>` : ''}`;
+  };
+  $('#periksa-impor', d).onclick = async ev => {
+    try { const r = await denganMuat(ev.currentTarget, () => api('siswa.impor', { teks: $('#teks-impor').value, periksa: true })); tampil(r, false); $('#jalankan-impor').disabled = !r.valid; }
+    catch (err) { galat(err); }
+  };
+  $('#teks-impor', d).oninput = () => { $('#jalankan-impor').disabled = true; };
+  $('#jalankan-impor', d).onclick = async ev => {
+    try {
+      const r = await denganMuat(ev.currentTarget, () => api('siswa.impor', { teks: $('#teks-impor').value, periksa: false }));
+      tampil(r, true); ev.currentTarget.disabled = true; await muatRef(); toast(r.disimpan + ' siswa diimpor.', 'sukses');
+    } catch (err) { galat(err); }
+  };
+}
+
+/* ==================== ABSENSI SISWA ==================== */
+HALAMAN.absensi = async (el, p) => {
+  el.innerHTML = kepalaHal('Absensi Siswa', 'Isi kehadiran harian per kelas (Hadir, Sakit, Izin, Alpa) dan lihat rekapnya.') +
+    `<div class="tab-bar"><button data-tab="isi">Isi absensi</button><button data-tab="rekap">Rekap</button></div><div id="isi-absensi"></div>`;
+  const isi = $('#isi-absensi');
+  const st = { kelas: p.kelas_id || (S.ref.kelas[0] || {}).id || '', tanggal: hariIni() };
+
+  async function tabIsi() {
+    if (!S.ref.kelas.length) { isi.innerHTML = kartu('', kosong('Belum ada kelas. Tambahkan di menu Data Kelas.', 'grid')); return; }
+    isi.innerHTML = `<div class="kartu"><div class="kartu-isi"><div class="alat" style="margin:0">
+        ${sel('kelas-absen', opsiRef('kelas'), st.kelas, { attr: 'aria-label="Kelas"' })}
+        <input class="input" type="date" id="tgl-absen" value="${e(st.tanggal)}" max="${e(hariIni())}" aria-label="Tanggal">
+        <button class="tombol sekunder" id="semua-hadir">${ik('check')} Tandai semua hadir</button></div></div></div>
+      <div id="lembar-absen" class="jarak"></div>`;
+    const muat = async () => {
+      $('#lembar-absen').innerHTML = '<div class="memuat-hal"><div class="pemutar"></div></div>';
+      try {
+        const d = await api('absensi.kelas', { kelas_id: st.kelas, tanggal: st.tanggal });
+        if (!d.siswa.length) { $('#lembar-absen').innerHTML = kartu('', kosong('Belum ada siswa aktif di kelas ini.', 'users')); return; }
+        $('#lembar-absen').innerHTML = kartu(`${d.kelas.nama} · ${hariTgl(d.tanggal)}`,
+          `${d.sudahDiisi ? `<div class="pemberitahuan">${ik('info')}<div>Absensi tanggal ini sudah pernah diisi. Perubahan akan memperbarui data.</div></div>` : ''}
+          <div class="daftar-absen">${d.siswa.map((s, i) => `<div class="baris-absen" data-siswa="${e(s.id)}">
+            <div class="nama-absen"><b>${i + 1}. ${e(s.nama)}</b><span>NIS ${e(s.nis)}</span></div>
+            <div class="pilih-absen" role="radiogroup" aria-label="Kehadiran ${e(s.nama)}">${['H', 'S', 'I', 'A'].map(k =>
+              `<button type="button" class="opsi-absen ${k}" data-st="${k}" aria-pressed="${s.status === k}" title="${lbl('status_absen', k)}">${k}</button>`).join('')}</div>
+            <input class="input ket-absen" placeholder="Keterangan" maxlength="200" value="${e(s.keterangan)}" aria-label="Keterangan ${e(s.nama)}"></div>`).join('')}</div>
+          <div class="aksi-baris" style="margin-top:14px;justify-content:space-between"><span class="kecil teks-sek" id="hitung-absen"></span>
+            <button class="tombol" id="simpan-absen">${ik('check')} Simpan absensi</button></div>`, { ikon: 'absen' });
+        const hitung = () => {
+          const c = { H: 0, S: 0, I: 0, A: 0, '': 0 };
+          $$('.baris-absen').forEach(b => { const a = $('.opsi-absen[aria-pressed="true"]', b); c[a ? a.getAttribute('data-st') : '']++; });
+          $('#hitung-absen').textContent = `Hadir ${c.H} · Sakit ${c.S} · Izin ${c.I} · Alpa ${c.A}${c[''] ? ' · belum diisi ' + c[''] : ''}`;
+        };
+        $$('.opsi-absen').forEach(b => b.onclick = () => {
+          $$('.opsi-absen', b.parentElement).forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+          hitung();
+        });
+        hitung();
+        $('#simpan-absen').onclick = async ev => {
+          const data = [];
+          let kosongAda = false;
+          $$('.baris-absen').forEach(b => {
+            const a = $('.opsi-absen[aria-pressed="true"]', b);
+            if (!a) { kosongAda = true; return; }
+            data.push({ siswa_id: b.getAttribute('data-siswa'), status: a.getAttribute('data-st'), keterangan: $('.ket-absen', b).value.trim() });
+          });
+          if (kosongAda) return toast('Masih ada siswa yang belum diisi kehadirannya.', 'galat');
+          try { const r = await denganMuat(ev.currentTarget, () => api('absensi.simpan', { kelas_id: st.kelas, tanggal: st.tanggal, data })); toast(`Absensi tersimpan (${r.baru} baru, ${r.diubah} diubah).`, 'sukses'); }
+          catch (err) { galat(err); }
+        };
+      } catch (err) { $('#lembar-absen').innerHTML = blokGalat(err.message); }
+    };
+    $('#f-kelas-absen').onchange = ev => { st.kelas = ev.target.value; muat(); };
+    $('#tgl-absen').onchange = ev => { st.tanggal = ev.target.value; muat(); };
+    $('#semua-hadir').onclick = () => {
+      $$('.baris-absen').forEach(b => $$('.opsi-absen', b).forEach(x => x.setAttribute('aria-pressed', x.getAttribute('data-st') === 'H' ? 'true' : 'false')));
+      hitungUlang();
+    };
+    function hitungUlang() {
+      const b = $('#hitung-absen');
+      if (!b) return;
+      const c = { H: 0, S: 0, I: 0, A: 0 };
+      $$('.opsi-absen[aria-pressed="true"]').forEach(x => { c[x.getAttribute('data-st')]++; });
+      const belum = $$('.baris-absen').length - (c.H + c.S + c.I + c.A);
+      b.textContent = `Hadir ${c.H} · Sakit ${c.S} · Izin ${c.I} · Alpa ${c.A}${belum ? ' · belum diisi ' + belum : ''}`;
+    }
+    muat();
+  }
+
+  async function tabRekap() {
+    const sem = S.ref.semester;
+    isi.innerHTML = `<div class="kartu"><div class="kartu-isi"><div class="alat" style="margin:0">
+        ${sel('kelas-rekap', opsiRef('kelas'), '', { kosong: 'Semua kelas', attr: 'aria-label="Kelas"' })}
+        <input class="input" type="date" id="rekap-mulai" value="${e(sem.mulai)}" aria-label="Dari tanggal">
+        <input class="input" type="date" id="rekap-selesai" value="${e(sem.selesai)}" aria-label="Sampai tanggal">
+        <button class="tombol sekunder" id="tampil-rekap">${ik('search')} Tampilkan</button></div></div></div><div id="hasil-rekap" class="jarak"></div>`;
+    const muat = async () => {
+      $('#hasil-rekap').innerHTML = '<div class="memuat-hal"><div class="pemutar"></div></div>';
+      try {
+        const r = await api('absensi.rekap', { kelas_id: $('#f-kelas-rekap').value, mulai: $('#rekap-mulai').value, selesai: $('#rekap-selesai').value });
+        $('#hasil-rekap').innerHTML = kartu('Rekap per kelas', tabel([
+          { label: 'Kelas', utama: true, isi: k => `<b>${e(k.kelas)}</b><span>${k.hariTercatat} hari tercatat</span>` },
+          { label: 'Hadir', isi: k => e(k.H) }, { label: 'Sakit', isi: k => e(k.S) }, { label: 'Izin', isi: k => e(k.I) },
+          { label: 'Alpa', isi: k => e(k.A) }, { label: '% Hadir', isi: k => `<b>${k.persenHadir}%</b>` }
+        ], r.kelas, { kosong: 'Belum ada absensi pada periode ini.' }), { tanpaPadding: true, ikon: 'grid' }) +
+        `<div class="jarak">${kartu(`Rekap per siswa (alpa ≥ ${r.batasAlpa} ditandai)`, tabel([
+          { label: 'Siswa', utama: true, isi: s => `<b>${e(s.nama)}</b><span>${e(s.kelas)} · NIS ${e(s.nis)}</span>` },
+          { label: 'H', isi: s => e(s.H) }, { label: 'S', isi: s => e(s.S) }, { label: 'I', isi: s => e(s.I) },
+          { label: 'A', isi: s => s.alpaBerulang ? lencana(s.A + ' alpa berulang', 'merah') : e(s.A) },
+          { label: '% Hadir', isi: s => e(s.persenHadir) + '%' },
+          { label: '', kelas: 'aksi', isi: s => s.alpaBerulang ? `<button class="tombol sekunder kecil" data-kasus="${e(s.siswa_id)}" data-a="${s.A}">${ik('folder', 'kecil')} Jadikan kasus</button>` : '' }
+        ], r.siswa, { kosong: 'Belum ada absensi pada periode ini.' }), { tanpaPadding: true, ikon: 'users' })}</div>`;
+        $$('[data-kasus]', isi).forEach(b => b.onclick = () => formKasus({ siswa_id: b.getAttribute('data-kasus'), sumber: 'pengamatan', pelapor: 'Rekap absensi',
+          bidang: 'belajar', judul: `Alpa berulang (${b.getAttribute('data-a')} hari)`, tingkat: 'sedang', status: 'baru', tanggal: hariIni() }, null, true));
+      } catch (err) { $('#hasil-rekap').innerHTML = blokGalat(err.message); }
+    };
+    $('#tampil-rekap').onclick = muat;
+    muat();
+  }
+
+  const bukaTab = t => { $$('[data-tab]', el).forEach(b => b.classList.toggle('aktif', b.getAttribute('data-tab') === t)); (t === 'rekap' ? tabRekap : tabIsi)(); };
+  $$('[data-tab]', el).forEach(b => b.onclick = () => bukaTab(b.getAttribute('data-tab')));
+  bukaTab(p.tab || 'isi');
+};
+
+/* ==================== DATA KASUS ==================== */
+const FIELD_KASUS = [
+  { name: 'siswa_id', label: 'Siswa', tipe: 'ref', ref: 'siswa', wajib: true, penuh: true, cari: true },
+  { name: 'tanggal', label: 'Tanggal', tipe: 'tanggal', wajib: true, bawaan: () => hariIni() },
+  { name: 'sumber', label: 'Sumber laporan', tipe: 'pilihan', opsi: () => opsiPilihan('sumber_kasus'), wajib: true },
+  { name: 'pelapor', label: 'Nama pelapor', maks: 100 },
+  { name: 'bidang', label: 'Bidang', tipe: 'pilihan', opsi: () => opsiPilihan('bidang'), wajib: true },
+  { name: 'tingkat', label: 'Tingkat', tipe: 'pilihan', opsi: () => opsiPilihan('tingkat_kasus'), wajib: true, bawaan: 'ringan' },
+  { name: 'status', label: 'Status', tipe: 'pilihan', opsi: () => opsiPilihan('status_kasus'), wajib: true, bawaan: 'baru' },
+  { name: 'judul', label: 'Judul kasus', wajib: true, maks: 150, penuh: true },
+  { name: 'uraian_singkat', label: 'Uraian singkat', tipe: 'panjang', maks: 1000, penuh: true, bantuan: 'Ringkasan administratif. Isi pembicaraan konseling dicatat di sesi konseling.' }
+];
+
+function formKasus(nilai, selesai, baru) {
+  dialogForm({
+    judul: nilai && nilai.id && !baru ? 'Ubah kasus ' + (nilai.kode || '') : 'Catat kasus baru', fields: FIELD_KASUS, nilai: nilai || {}, tiga: true,
+    simpan: data => simpanEntitas('Kasus', data, true), pesanSukses: 'Kasus tersimpan.', selesai: selesai || (() => navigasi('kasus'))
+  });
+}
+
+HALAMAN.kasus = async (el, p) => {
+  const data = await api('kasus.daftar');
+  let tab = p.status || 'aktif';
+  const tabs = [['aktif', 'Aktif', k => k.status === 'baru' || k.status === 'ditangani'], ['baru', 'Baru', k => k.status === 'baru'],
+    ['ditangani', 'Ditangani', k => k.status === 'ditangani'], ['selesai', 'Selesai', k => k.status === 'selesai'], ['dirujuk', 'Dirujuk', k => k.status === 'dirujuk'], ['semua', 'Semua', () => true]];
+  el.innerHTML = kepalaHal('Data Kasus', 'Pencatatan kasus siswa beserta sumber laporan, tingkat, dan status penanganan.',
+    `<button class="tombol" id="tambah-kasus">${ik('plus')} Catat kasus</button>`) +
+    `<div class="tab-bar" id="tab-kasus"></div><div class="kartu"><div class="kartu-isi" style="padding-bottom:0"><div class="alat">
+      <div class="input-cari">${ik('search')}<input class="input" id="cari-kasus" placeholder="Cari kode, judul, atau siswa" aria-label="Cari kasus"></div>
+      ${sel('bidang-kasus', opsiPilihan('bidang'), '', { kosong: 'Semua bidang', attr: 'aria-label="Bidang"' })}
+      ${sel('tingkat-kasus', opsiPilihan('tingkat_kasus'), '', { kosong: 'Semua tingkat', attr: 'aria-label="Tingkat"' })}
+    </div></div><div id="daftar-kasus"></div></div>`;
+  const st = { q: '', bidang: '', tingkat: '' };
+  function gambar() {
+    $('#tab-kasus').innerHTML = tabs.map(t => `<button data-t="${t[0]}" class="${t[0] === tab ? 'aktif' : ''}">${t[1]} <span class="n">${data.filter(t[2]).length}</span></button>`).join('');
+    $$('[data-t]', el).forEach(b => b.onclick = () => { tab = b.getAttribute('data-t'); gambar(); });
+    const q = st.q.toLowerCase();
+    const rows = data.filter(tabs.find(t => t[0] === tab)[2]).filter(k => (!q || (k.kode + k.judul + k.siswa + k.kelas).toLowerCase().includes(q)) &&
+      (!st.bidang || k.bidang === st.bidang) && (!st.tingkat || k.tingkat === st.tingkat));
+    $('#daftar-kasus').innerHTML = tabel([
+      { label: 'Kasus', utama: true, isi: k => `<b>${e(k.kode)} · ${e(k.judul)}${lencanaContoh(k)}</b><span>${e(k.siswa)} · ${e(k.kelas)}</span>` },
+      { label: 'Tanggal', isi: k => e(tglPendek(k.tanggal)) },
+      { label: 'Sumber', isi: k => e(lbl('sumber_kasus', k.sumber)) },
+      { label: 'Bidang', isi: k => e(lbl('bidang', k.bidang)) },
+      { label: 'Tingkat', isi: k => lencanaStatus('tingkat_kasus', k.tingkat) },
+      { label: 'Status', isi: k => lencanaStatus('status_kasus', k.status) },
+      { label: 'Konseling', isi: k => e(k.jumlahKonseling) }
+    ], rows, { klik: true, kosong: 'Tidak ada kasus pada daftar ini.', ikonKosong: 'folder' });
+    pasangKlikBaris($('#daftar-kasus'), rows, k => navigasi('kasus-detail', { id: k.id }));
+  }
+  $('#cari-kasus').oninput = ev => { st.q = ev.target.value.trim(); gambar(); };
+  $('#f-bidang-kasus').onchange = ev => { st.bidang = ev.target.value; gambar(); };
+  $('#f-tingkat-kasus').onchange = ev => { st.tingkat = ev.target.value; gambar(); };
+  $('#tambah-kasus').onclick = () => formKasus(p.siswa_id ? { siswa_id: p.siswa_id } : null);
+  gambar();
+  if (p.baru) formKasus(p.siswa_id ? { siswa_id: p.siswa_id } : null);
+};
+
+HALAMAN['kasus-detail'] = async (el, p) => {
+  const d = await api('kasus.detail', { id: p.id });
+  const k = d.kasus;
+  setJudul('Kasus ' + k.kode);
+  const segarkan = () => navigasi('kasus-detail', p);
+  el.innerHTML = `<a class="kembali" onclick="navigasi('kasus')">${ik('kiri', 'kecil')} Kembali ke data kasus</a>
+    ${kepalaHal(k.kode + ' · ' + k.judul, k.siswa + ' · ' + k.kelas, `<button class="tombol sekunder" id="ubah-kasus">${ik('edit')} Ubah</button>
+      <button class="tombol sekunder" id="hapus-kasus">${ik('trash')} Hapus</button>
+      <button class="tombol" onclick="navigasi('konseling-form',{siswa_id:'${e(k.siswa_id)}',kasus_id:'${e(k.id)}',bidang:'${e(k.bidang)}'})">${ik('chat')} Konseling</button>`)}
+    <div style="margin:-8px 0 16px;display:flex;gap:6px;flex-wrap:wrap">${lencanaStatus('status_kasus', k.status)} ${lencanaStatus('tingkat_kasus', k.tingkat)} ${lencana(lbl('bidang', k.bidang), 'polos')}${lencanaContoh(k)}</div>
+    <div class="grid-3"><div class="tumpuk">
+      ${kartu('Data kasus', `<dl class="dl"><dt>Siswa</dt><dd><a onclick="navigasi('siswa-profil',{id:'${e(k.siswa_id)}'})">${e(k.siswa)}</a> (NIS ${e(k.nis)})</dd>
+        <dt>Tanggal</dt><dd>${e(tglPanjang(k.tanggal))}</dd><dt>Sumber</dt><dd>${e(lbl('sumber_kasus', k.sumber))}${k.pelapor ? ' — ' + e(k.pelapor) : ''}</dd>
+        <dt>Uraian singkat</dt><dd>${e(k.uraian_singkat || '—')}</dd>${k.selesai_pada ? `<dt>Selesai</dt><dd>${e(tglPanjang(k.selesai_pada))}</dd>` : ''}</dl>
+        <div class="aksi-baris" style="margin-top:14px">${['ditangani', 'selesai', 'dirujuk'].filter(x => x !== k.status).map(x =>
+          `<button class="tombol sekunder kecil" data-status="${x}">Tandai ${e(lbl('status_kasus', x).toLowerCase())}</button>`).join('')}</div>`, { ikon: 'folder' })}
+      ${kartu('Riwayat konseling', tabel([
+        { label: 'Sesi', utama: true, isi: x => `<b>${e(x.kode)}</b><span>${e(tglPanjang(x.tanggal))} · ${e(x.jam_mulai)}</span>` },
+        { label: 'Jenis', isi: x => e(lbl('jenis_konseling', x.jenis)) }, { label: 'Status', isi: x => lencanaStatus('status_konseling', x.status) }
+      ], d.konseling, { klik: true, kosong: 'Belum ada sesi konseling untuk kasus ini.' }), { ikon: 'chat', tanpaPadding: true })}
+    </div><div class="tumpuk">
+      ${kartu('Jadwal', d.jadwal.length ? d.jadwal.map(j => `<div class="daftar-item"><div class="isi"><b>${e(j.agenda)}</b>
+        <div class="kecil teks-sek">${e(tglPendek(j.tanggal))} · ${e(j.jam_mulai)} · ${e(j.tempat || '')}</div></div>${lencanaStatus('status_jadwal', j.status)}</div>`).join('') : kosong('Belum ada jadwal.'),
+        { ikon: 'calendar', aksi: `<button class="tombol sekunder kecil" id="jadwal-kasus">${ik('plus', 'kecil')} Jadwal</button>` })}
+      ${kartu('Tindak lanjut', d.tindakLanjut.length ? d.tindakLanjut.map(t => `<div class="daftar-item"><div class="isi"><b>${e(t.judul)}</b>
+        <div class="kecil teks-sek">Tenggat ${e(tglPendek(t.tenggat))}</div></div>${t.terlambat ? lencana('Terlambat', 'merah') : lencanaStatus('status_tl', t.status)}</div>`).join('') : kosong('Belum ada tindak lanjut.'),
+        { ikon: 'check', aksi: `<button class="tombol sekunder kecil" id="tl-kasus">${ik('plus', 'kecil')} Tambah</button>` })}
+      ${kartu('Progres', d.progres.length ? d.progres.map(x => `<div class="daftar-item"><div class="isi"><b>${e(x.periode)}</b>
+        <div class="kecil teks-sek">${e(x.catatan || '')}</div></div>${lencanaStatus('kondisi', x.kondisi)}</div>`).join('') : kosong('Belum ada catatan progres.'),
+        { ikon: 'trend', aksi: `<button class="tombol sekunder kecil" id="progres-kasus">${ik('plus', 'kecil')} Catat</button>` })}
+    </div></div>`;
+  pasangKlikBaris(el, d.konseling, x => navigasi('konseling-detail', { id: x.id }));
+  $('#ubah-kasus').onclick = () => formKasus(k, segarkan);
+  $('#hapus-kasus').onclick = async () => { if (await hapusEntitas('Kasus', k.id, 'Kasus ' + k.kode, true)) navigasi('kasus'); };
+  $$('[data-status]', el).forEach(b => b.onclick = async () => {
+    const data = {}; FIELD_KASUS.forEach(f => { data[f.name] = k[f.name]; }); data.id = k.id; data.status = b.getAttribute('data-status');
+    try { await denganMuat(b, () => simpanEntitas('Kasus', data, true)); toast('Status kasus diperbarui.', 'sukses'); segarkan(); } catch (err) { galat(err); }
+  });
+  $('#jadwal-kasus').onclick = () => formJadwal({ jenis: 'individual', siswa_id: k.siswa_id, kasus_id: k.id, agenda: 'Konseling: ' + k.judul }, segarkan);
+  $('#tl-kasus').onclick = () => formTL({ sumber: 'kasus', sumber_id: k.id, siswa_id: k.siswa_id }, segarkan);
+  $('#progres-kasus').onclick = () => formProgres({ siswa_id: k.siswa_id, kasus_id: k.id, bidang: k.bidang }, segarkan);
+};
+
+/* ==================== JADWAL KONSELING ==================== */
+const FIELD_JADWAL = [
+  { name: 'jenis', label: 'Jenis layanan', tipe: 'pilihan', opsi: () => opsiPilihan('jenis_jadwal'), wajib: true, bawaan: 'individual' },
+  { name: 'tanggal', label: 'Tanggal', tipe: 'tanggal', wajib: true, bawaan: () => hariIni() },
+  { name: 'jam_mulai', label: 'Jam mulai', tipe: 'jam', wajib: true },
+  { name: 'jam_selesai', label: 'Jam selesai', tipe: 'jam' },
+  { name: 'tempat', label: 'Tempat', maks: 80, bawaan: 'Ruang BK' },
+  { name: 'status', label: 'Status', tipe: 'pilihan', opsi: () => opsiPilihan('status_jadwal'), wajib: true, bawaan: 'terjadwal' },
+  { name: 'agenda', label: 'Agenda', wajib: true, maks: 150, penuh: true },
+  { name: 'siswa_id', label: 'Siswa', tipe: 'ref', ref: 'siswa', penuh: true, cari: true, tampil: d => d.jenis === 'individual' },
+  { name: 'kasus_id', label: 'Kasus terkait', tipe: 'ref', ref: 'kasus', penuh: true, tampil: d => d.jenis === 'individual' },
+  { name: 'kelompok_id', label: 'Kelompok', tipe: 'ref', ref: 'kelompok', penuh: true, tampil: d => d.jenis === 'kelompok' },
+  { name: 'kelas_id', label: 'Kelas', tipe: 'ref', ref: 'kelas', penuh: true, tampil: d => d.jenis === 'klasikal' }
+];
+
+function formJadwal(nilai, selesai) {
+  dialogForm({
+    judul: nilai && nilai.id ? 'Ubah jadwal' : 'Buat jadwal konseling', fields: FIELD_JADWAL, nilai: nilai || {}, tiga: true,
+    simpan: data => simpanEntitas('Jadwal', data), pesanSukses: 'Jadwal tersimpan.', selesai: selesai || (() => navigasi('jadwal'))
+  });
+}
+
+function sasaranJadwal(j) {
+  return j.jenis === 'individual' ? refNama('siswa', j.siswa_id) : j.jenis === 'kelompok' ? refNama('kelompok', j.kelompok_id) : refNama('kelas', j.kelas_id);
+}
+
+HALAMAN.jadwal = async (el, p) => {
+  let data = await api('data.daftar', { tab: 'Jadwal' });
+  const st = { tampilan: 'daftar', bulan: awalBulan(hariIni()), status: 'aktif', jenis: '' };
+  el.innerHTML = kepalaHal('Jadwal Konseling', 'Jadwal layanan individual, kelompok, dan klasikal.',
+    `<div class="segmen" id="seg-jadwal"><button data-v="daftar">${ik('list', 'kecil')} Daftar</button><button data-v="kalender">${ik('calendar', 'kecil')} Kalender</button></div>
+     <button class="tombol" id="tambah-jadwal">${ik('plus')} Buat jadwal</button>`) +
+    `<div class="kartu"><div class="kartu-isi"><div class="alat" style="margin:0">
+      ${sel('jenis-j', opsiPilihan('jenis_jadwal'), '', { kosong: 'Semua jenis', attr: 'aria-label="Jenis"' })}
+      ${sel('status-j', [['aktif', 'Terjadwal & berlangsung']].concat(opsiPilihan('status_jadwal')), 'aktif', { kosong: 'Semua status', attr: 'aria-label="Status"' })}
+      <span id="nav-bulan" class="aksi-baris"></span></div></div></div><div id="isi-jadwal" class="jarak"></div>`;
+  const segarkan = async () => { data = await api('data.daftar', { tab: 'Jadwal' }); gambar(); };
+  function saring() {
+    return data.filter(j => (!st.jenis || j.jenis === st.jenis) &&
+      (!st.status || (st.status === 'aktif' ? ['terjadwal', 'berlangsung'].includes(j.status) : j.status === st.status)));
+  }
+  function gambar() {
+    $$('#seg-jadwal button').forEach(b => b.classList.toggle('aktif', b.getAttribute('data-v') === st.tampilan));
+    const w = $('#isi-jadwal');
+    const rows = saring();
+    if (st.tampilan === 'kalender') {
+      const d0 = keTgl(st.bulan);
+      $('#nav-bulan').innerHTML = `<button class="tombol sekunder kecil ikon-saja" id="bln-prev" aria-label="Bulan sebelumnya">${ik('kiri')}</button>
+        <b>${BULAN[d0.getUTCMonth()]} ${d0.getUTCFullYear()}</b><button class="tombol sekunder kecil ikon-saja" id="bln-next" aria-label="Bulan berikutnya">${ik('kanan')}</button>`;
+      $('#bln-prev').onclick = () => { st.bulan = geserBulan(st.bulan, -1); gambar(); };
+      $('#bln-next').onclick = () => { st.bulan = geserBulan(st.bulan, 1); gambar(); };
+      const awal = awalMinggu(st.bulan), akhir = tambahHari(awalMinggu(akhirBulan(st.bulan)), 6);
+      let sel_ = '';
+      for (let t = awal; t <= akhir; t = tambahHari(t, 1)) {
+        const luar = t.substring(0, 7) !== st.bulan.substring(0, 7);
+        const isi = rows.filter(j => j.tanggal === t).sort((a, b) => a.jam_mulai.localeCompare(b.jam_mulai));
+        sel_ += `<div class="hr kal-jadwal ${luar ? 'luar' : ''} ${t === hariIni() ? 'ini' : ''}"><span class="tg">${keTgl(t).getUTCDate()}</span>
+          ${isi.slice(0, 3).map(j => `<button class="kal-item ${e(j.jenis)}" data-jadwal="${e(j.id)}" title="${e(j.agenda)}">${e(j.jam_mulai)} ${e(j.agenda)}</button>`).join('')}
+          ${isi.length > 3 ? `<span class="kecil teks-sek">+${isi.length - 3} lagi</span>` : ''}</div>`;
+      }
+      w.innerHTML = kartu('', `<div class="kalender">${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(x => `<div class="hd">${x}</div>`).join('')}${sel_}</div>
+        <div class="aksi-baris kecil teks-sek" style="margin-top:12px"><span class="legenda-jadwal individual">Individual</span><span class="legenda-jadwal kelompok">Kelompok</span><span class="legenda-jadwal klasikal">Klasikal</span></div>`);
+      $$('[data-jadwal]', w).forEach(b => b.onclick = () => formJadwal(data.find(j => j.id === b.getAttribute('data-jadwal')), segarkan));
+      return;
+    }
+    $('#nav-bulan').innerHTML = '';
+    rows.sort((a, b) => (a.tanggal + a.jam_mulai).localeCompare(b.tanggal + b.jam_mulai));
+    w.innerHTML = kartu('', tabel([
+      { label: 'Jadwal', utama: true, isi: j => `<b>${e(j.agenda)}${lencanaContoh(j)}</b><span>${e(hariTgl(j.tanggal))} · ${e(j.jam_mulai)}${j.jam_selesai ? '–' + e(j.jam_selesai) : ''}</span>` },
+      { label: 'Jenis', isi: j => e(lbl('jenis_jadwal', j.jenis)) },
+      { label: 'Sasaran', isi: j => e(sasaranJadwal(j) || '—') },
+      { label: 'Tempat', isi: j => e(j.tempat || '—') },
+      { label: 'Status', isi: j => lencanaStatus('status_jadwal', j.status) },
+      { label: '', kelas: 'aksi', isi: j => `${j.jenis === 'individual' && j.status !== 'selesai' && j.status !== 'batal' ? `<button class="tombol kecil" data-mulai="${e(j.id)}">${ik('chat', 'kecil')} Konseling</button>` : ''}
+        <button class="tombol sekunder kecil" data-ubah="${e(j.id)}">${ik('edit', 'kecil')} Ubah</button>
+        <button class="tombol hantu kecil ikon-saja" data-hapus="${e(j.id)}" aria-label="Hapus">${ik('trash', 'kecil')}</button>` }
+    ], rows, { kosong: 'Tidak ada jadwal pada filter ini.', ikonKosong: 'calendar' }), { tanpaPadding: true });
+    $$('[data-ubah]', w).forEach(b => b.onclick = () => formJadwal(data.find(j => j.id === b.getAttribute('data-ubah')), segarkan));
+    $$('[data-hapus]', w).forEach(b => b.onclick = async () => { if (await hapusEntitas('Jadwal', b.getAttribute('data-hapus'), 'Jadwal ini')) segarkan(); });
+    $$('[data-mulai]', w).forEach(b => b.onclick = () => {
+      const j = data.find(x => x.id === b.getAttribute('data-mulai'));
+      navigasi('konseling-form', { siswa_id: j.siswa_id, kasus_id: j.kasus_id, jadwal_id: j.id, tanggal: j.tanggal, jam_mulai: j.jam_mulai, jam_selesai: j.jam_selesai });
+    });
+  }
+  $$('#seg-jadwal button').forEach(b => b.onclick = () => { st.tampilan = b.getAttribute('data-v'); gambar(); });
+  $('#f-jenis-j').onchange = ev => { st.jenis = ev.target.value; gambar(); };
+  $('#f-status-j').onchange = ev => { st.status = ev.target.value; gambar(); };
+  $('#tambah-jadwal').onclick = () => formJadwal(null, segarkan);
+  gambar();
+  if (p.baru) formJadwal(null, segarkan);
+};
+</script>

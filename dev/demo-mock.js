@@ -4,8 +4,8 @@
  * sehingga nama-nama di sini tidak bentrok dengan kode tampilan.
  * Data disimpan di localStorage browser pengunjung — tidak dikirim ke mana pun.
  */
-var DEMO_KUNCI = 'simba-bk-demo-v1';
-var DEMO_PEMILIK = 'bk.smti@sekolah.sch.id';
+var DEMO_KUNCI = 'simba-bk-demo-v2';
+var DEMO_PEMILIK = 'guru.bk@sekolah.sch.id';
 var demoState = { aktif: DEMO_PEMILIK, props: {}, cache: {}, spreadsheets: {}, files: {}, folders: {}, triggers: [] };
 
 /* ---------- SHA-256 sinkron (pengganti Utilities.computeDigest) ---------- */
@@ -66,6 +66,13 @@ DemoRange.prototype.setValues = function (v) {
   });
   return this;
 };
+DemoRange.prototype.clearContent = function () {
+  for (var i = 0; i < this.nr; i++) {
+    var row = this.sh.data[this.r - 1 + i];
+    if (row) for (var j = 0; j < this.nc; j++) row[this.c - 1 + j] = '';
+  }
+  return this;
+};
 ['setNumberFormat', 'setFontWeight', 'setBackground', 'setFontSize'].forEach(function (m) { DemoRange.prototype[m] = function () { return this; }; });
 
 function DemoSheet(name, data) { this.name = name; this.data = data || []; }
@@ -98,6 +105,7 @@ DemoBlob.prototype.getBytes = function () { return this.bytes.slice(); };
 DemoBlob.prototype.getAs = function (mime) { return new DemoBlob(this.bytes, mime, this.name); };
 DemoBlob.prototype.setName = function (n) { this.name = n; return this; };
 DemoBlob.prototype.getName = function () { return this.name; };
+DemoBlob.prototype.getContentType = function () { return this.mime; };
 DemoBlob.prototype.getDataAsString = function () { return new TextDecoder().decode(new Uint8Array(this.bytes.map(function (b) { return b < 0 ? b + 256 : b; }))); };
 
 function demoBuatFile(blob, folderId, id) {
@@ -149,7 +157,10 @@ var Utilities = {
     return fmt.replace(/'T'/g, 'T').replace('yyyy', p.year).replace('MM', p.month).replace('dd', p.day)
       .replace('HH', p.hour).replace('mm', p.minute).replace('ss', p.second);
   },
-  newBlob: function (data, mime, name) { return new DemoBlob(Array.from(new TextEncoder().encode(String(data))), mime, name); },
+  newBlob: function (data, mime, name) {
+    return new DemoBlob(Array.isArray(data) ? data.slice() : Array.from(new TextEncoder().encode(String(data))), mime, name);
+  },
+  base64Decode: function (b64) { return Array.from(atob(String(b64))).map(function (ch) { var c = ch.charCodeAt(0); return c > 127 ? c - 256 : c; }); },
   sleep: function () {}
 };
 var Logger = { log: function () {} };

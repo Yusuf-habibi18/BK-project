@@ -48,6 +48,13 @@ function buatLingkungan(opsi) {
       });
       return this;
     }
+    clearContent() {
+      for (let i = 0; i < this.nr; i++) {
+        const row = this.sh.data[this.r - 1 + i];
+        if (row) for (let j = 0; j < this.nc; j++) row[this.c - 1 + j] = '';
+      }
+      return this;
+    }
     setNumberFormat() { return this; }
     setFontWeight() { return this; }
     setBackground() { return this; }
@@ -129,7 +136,8 @@ function buatLingkungan(opsi) {
       return fmt.replace(/'T'/g, 'T').replace('yyyy', p.year).replace('MM', p.month).replace('dd', p.day)
         .replace('HH', p.hour).replace('mm', p.minute).replace('ss', p.second);
     },
-    newBlob: (data, mime, name) => new Blob(Buffer.from(String(data), 'utf8'), mime, name),
+    newBlob: (data, mime, name) => new Blob(Array.isArray(data) ? Buffer.from(data.map(b => (b < 0 ? b + 256 : b))) : Buffer.from(String(data), 'utf8'), mime, name),
+    base64Decode: s => Array.from(Buffer.from(String(s), 'base64')).map(b => (b > 127 ? b - 256 : b)),
     sleep: () => {}
   };
   const RealDate = Date;
