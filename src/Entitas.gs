@@ -1,5 +1,5 @@
 /**
- * SIMBA BK (versi lengkap) — CRUD umum untuk tab sederhana.
+ * RuangBK (versi lengkap) — CRUD umum untuk tab sederhana.
  * Setiap entitas punya aturan validasi (hanya kolom di aturan yang diterima), relasi ID yang wajib ada,
  * serta kait opsional sebelum simpan/hapus. Tab yang tidak terdaftar di sini tidak bisa disentuh lewat aksi umum
  * (CatatanKonseling, misalnya, hanya lewat Konseling.gs).

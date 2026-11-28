@@ -1,5 +1,5 @@
 /**
- * SIMBA BK (versi lengkap) — F-01 Dasbor & Analitik. Semua angka dihitung dari spreadsheet;
+ * RuangBK (versi lengkap) — F-01 Dasbor & Analitik. Semua angka dihitung dari spreadsheet;
  * tidak ada isi catatan konseling.
  */
 
@@ -55,7 +55,10 @@ function dashboard_() {
     if (x.tanggal >= awal6 && sebaran[x.bidang] !== undefined) sebaran[x.bidang]++;
   });
   var tl = aktif_('TindakLanjut');
+  var tlTertunda = tl.filter(function (t) { return t.status === 'belum' || t.status === 'proses'; });
   var kelasPeta = petaId_('Kelas'), kelompokPeta = petaId_('Kelompok');
+  var konseling = aktif_('Konseling').filter(function (x) { return x.status !== 'dibatalkan'; });
+  var hasilAsesmen = aktif_('HasilAsesmen');
 
   return {
     kosong: siswa.length === 0 && aktif_('Kelas').length === 0,
@@ -69,8 +72,17 @@ function dashboard_() {
       jadwalHariIni: mendatang.filter(function (j) { return j.tanggal === hari; }).length,
       layananBulanIni: layanan.filter(function (x) { return dalamRentang_(x.tanggal, bMulai, bSelesai); }).length,
       jurnalBulanIni: jurnalBulan.length,
-      menitJurnal: jurnalBulan.reduce(function (s, j) { return s + durasiMenit_(j.jam_mulai, j.jam_selesai); }, 0)
+      menitJurnal: jurnalBulan.reduce(function (s, j) { return s + durasiMenit_(j.jam_mulai, j.jam_selesai); }, 0),
+      sesiBulanIni: konseling.filter(function (x) { return dalamRentang_(x.tanggal, bMulai, bSelesai); }).length,
+      tlTertunda: tlTertunda.length,
+      tlTerlambat: tlTertunda.filter(terlambat_).length
     },
+    konselingTerbaru: konseling.slice().sort(function (a, b) { return (b.tanggal + b.jam_mulai).localeCompare(a.tanggal + a.jam_mulai); })
+      .slice(0, 5).map(ringkasKonseling_),
+    tlTertunda: tlTertunda.slice().sort(function (a, b) { return String(a.tenggat).localeCompare(String(b.tenggat)); }).slice(0, 5)
+      .map(function (t) { var o = bersihBaris_(t); o.siswa = infoSiswa_(t.siswa_id).siswa; o.terlambat = terlambat_(t); return o; }),
+    jurnalTerbaru: aktif_('Jurnal').slice().sort(function (a, b) { return (b.tanggal + b.jam_mulai).localeCompare(a.tanggal + a.jam_mulai); })
+      .slice(0, 5).map(function (j) { return { id: j.id, tanggal: j.tanggal, jam_mulai: j.jam_mulai, jam_selesai: j.jam_selesai, kategori: j.kategori, judul: j.judul }; }),
     jadwal: mendatang.slice(0, 6).map(function (j) {
       var o = bersihBaris_(j);
       o.sasaran = j.jenis === 'individual' ? infoSiswa_(j.siswa_id).siswa
@@ -83,6 +95,14 @@ function dashboard_() {
     }),
     grafik: {
       sebaranBidang: PILIHAN.bidang.map(function (b) { return { bidang: b, jumlah: sebaran[b] }; }),
+      trenKonseling: bulan.map(function (m) {
+        return { label: labelBulan_(m), jumlah: konseling.filter(function (x) { return x.tanggal.substring(0, 7) === m; }).length };
+      }),
+      kebutuhan: PILIHAN.bidang.map(function (b) {
+        var nilai = hasilAsesmen.map(function (h) { return h['skor_' + b]; }).filter(function (x) { return x !== ''; }).map(Number);
+        return { bidang: b, rata: nilai.length ? Math.round(nilai.reduce(function (a, x) { return a + x; }, 0) / nilai.length) : 0 };
+      }),
+      responden: hasilAsesmen.length,
       volume: bulan.map(function (m) {
         var di = layanan.filter(function (x) { return x.tanggal.substring(0, 7) === m; });
         return { bulan: m, label: labelBulan_(m), jumlah: di.length,
@@ -105,4 +125,29 @@ function dashboard_() {
       }
     }
   };
+}
+
+/** Notifikasi ringan untuk tombol lonceng di bilah atas (tanpa isi catatan). */
+function notifikasi_() {
+  var hari = hariIni_(), besok = tambahHari_(hari, 1);
+  var item = [];
+  aktif_('Jadwal').filter(function (j) { return j.status === 'terjadwal' && (j.tanggal === hari || j.tanggal === besok); })
+    .sort(function (a, b) { return (a.tanggal + a.jam_mulai).localeCompare(b.tanggal + b.jam_mulai); })
+    .forEach(function (j) {
+      item.push({ jenis: 'jadwal', judul: (j.tanggal === hari ? 'Hari ini ' : 'Besok ') + j.jam_mulai + ' · ' + j.agenda,
+        ket: j.tempat || '', hal: 'jadwal' });
+    });
+  aktif_('TindakLanjut').filter(terlambat_).forEach(function (t) {
+    item.push({ jenis: 'tl', judul: 'Tindak lanjut terlambat', ket: t.judul + ' · tenggat ' + formatTanggalId_(t.tenggat),
+      hal: 'tindaklanjut', param: { tab: 'terlambat' }, penting: true });
+  });
+  aktif_('Kasus').filter(function (k) { return k.status === 'baru'; }).forEach(function (k) {
+    item.push({ jenis: 'kasus', judul: 'Kasus baru: ' + k.judul, ket: infoSiswa_(k.siswa_id).siswa + ' · tingkat ' + k.tingkat,
+      hal: 'kasus-detail', param: { id: k.id }, penting: k.tingkat === 'berat' });
+  });
+  var perlu = perluPendampingan_();
+  var alpa = Object.keys(perlu).filter(function (id) { return perlu[id].some(function (a) { return /^Alpa/.test(a); }); });
+  if (alpa.length) item.push({ jenis: 'absen', judul: alpa.length + ' siswa alpa berulang', ket: 'Lihat rekap absensi', hal: 'absensi', param: { tab: 'rekap' }, penting: true });
+  item.sort(function (a, b) { return (b.penting ? 1 : 0) - (a.penting ? 1 : 0); });
+  return { jumlah: item.length, item: item.slice(0, 12) };
 }

@@ -1,5 +1,5 @@
 /**
- * SIMBA BK — Validasi input di server dan utilitas umum.
+ * RuangBK — Validasi input di server dan utilitas umum.
  */
 
 /** Galat yang pesannya aman ditampilkan ke pengguna. */

@@ -1,5 +1,5 @@
 /**
- * Tiruan (mock) layanan Google Apps Script untuk menguji SIMBA BK secara lokal dengan Node.js.
+ * Tiruan (mock) layanan Google Apps Script untuk menguji RuangBK secara lokal dengan Node.js.
  * Memuat semua berkas src/*.gs ke satu konteks VM, persis seperti Apps Script menggabungkan berkas.
  * Hanya untuk pengembangan — tidak ikut di-deploy.
  */
@@ -83,7 +83,7 @@ function buatLingkungan(opsi) {
     getSheets() { return this.sheets.slice(); }
     deleteSheet(s) { this.sheets = this.sheets.filter(x => x !== s); }
   }
-  const utama = new Spreadsheet('SIMBA BK');
+  const utama = new Spreadsheet('RuangBK');
   state.utama = utama;
 
   /* ---------- Blob & Drive ---------- */

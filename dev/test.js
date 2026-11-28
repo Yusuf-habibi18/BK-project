@@ -1,5 +1,5 @@
 /**
- * Skenario uji SIMBA BK versi lengkap (bagian 10 laporan perancangan versi lengkap)
+ * Skenario uji RuangBK versi lengkap (bagian 10 laporan perancangan versi lengkap)
  * dijalankan terhadap kode server asli dengan layanan Google tiruan. Jalankan: node dev/test.js
  */
 'use strict';
@@ -233,7 +233,7 @@ uji('T-12', 'Teks catatan konseling tidak ada di dasbor, daftar, laporan rekap, 
   const sumber = {
     dashboard: ok('dashboard'), konselingDaftar: ok('konseling.daftar'), konselingDetail: ok('konseling.detail', { id: sesi.id }),
     kasus: ok('kasus.detail', { id: kasus.id }), profil: ok('siswa.profil', { id: s[0].id }), jurnal: ok('jurnal.daftar', { mulai: hr(-30), selesai: hari }),
-    laporan: pratinjau, tl: ok('tl.daftar'), awal: ok('awal'), log: ctx.bacaSemua_('Log')
+    laporan: pratinjau, tl: ok('tl.daftar'), awal: ok('awal'), notifikasi: ok('notifikasi'), log: ctx.bacaSemua_('Log')
   };
   Object.keys(sumber).forEach(k => pastikan(JSON.stringify(sumber[k]).indexOf(RAHASIA) < 0, 'catatan bocor di ' + k));
   pastikan([...state.files.values()].every(f => f.blob.getDataAsString().indexOf(RAHASIA) < 0), 'catatan bocor di PDF');
@@ -257,5 +257,5 @@ uji('EXTRA', 'Keamanan input: kolom liar diabaikan, rumus dinetralkan, galat tid
   pastikan(!r.ok && r.pesan.indexOf('stack') < 0, 'galat bocor');
 });
 
-console.log('\nSIMBA BK (versi lengkap) — hasil uji\n' + hasil.join('\n') + `\n\n${lulus} lulus, ${gagal} gagal\n`);
+console.log('\nRuangBK (versi lengkap) — hasil uji\n' + hasil.join('\n') + `\n\n${lulus} lulus, ${gagal} gagal\n`);
 process.exit(gagal ? 1 : 0);

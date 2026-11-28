@@ -1,5 +1,5 @@
 /**
- * SIMBA BK — Sistem Informasi Manajemen Bimbingan dan Konseling (versi lengkap)
+ * RuangBK — Sistem Informasi Bimbingan dan Konseling (versi lengkap)
  * SMK SMTI Padang
  *
  * Satu pengguna: guru BK pemilik. Deploy aplikasi web dengan
@@ -14,7 +14,7 @@ function doGet() {
   t.css = HtmlService.createHtmlOutputFromFile('Css').getContent();
   t.js = BERKAS_JS.map(function (f) { return HtmlService.createHtmlOutputFromFile(f).getContent(); }).join('\n');
   return t.evaluate()
-    .setTitle('SIMBA BK — Bimbingan dan Konseling')
+    .setTitle('RuangBK — Bimbingan dan Konseling')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
 }
@@ -25,6 +25,8 @@ function daftarAksi_() {
   return {
     'awal':               { fn: awal_ },
     'dashboard':          { fn: dashboard_ },
+    'notifikasi':         { fn: notifikasi_ },
+    'profil.simpan':      { tulis: true, fn: profilGuruSimpan_ },
 
     'data.daftar':        { fn: dataDaftar_ },
     'data.simpan':        { tulis: true, fn: dataSimpan_ },
@@ -146,7 +148,7 @@ function pastikanPemilik_() {
 }
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('SIMBA BK')
+  SpreadsheetApp.getUi().createMenu('RuangBK')
     .addItem('Siapkan / perbarui struktur data', 'siapkanSimba')
     .addSeparator()
     .addItem('Buat cadangan sekarang', 'menuCadangan')
@@ -192,11 +194,11 @@ function siapkanSimba() {
   };
   var ada = aktif_('Sekolah').map(function (r) { return r.kunci; });
   Object.keys(bawaan).forEach(function (k) { if (ada.indexOf(k) < 0) simpanSetelan_(k, bawaan[k]); });
-  folder_('FOLDER_LAPORAN', 'SIMBA BK - Laporan (rahasia)');
-  folder_('FOLDER_CADANGAN', 'SIMBA BK - Cadangan (rahasia)');
-  folder_('FOLDER_LAMPIRAN', 'SIMBA BK - Lampiran Modul (rahasia)');
+  folder_('FOLDER_LAPORAN', 'RuangBK - Laporan (rahasia)');
+  folder_('FOLDER_CADANGAN', 'RuangBK - Cadangan (rahasia)');
+  folder_('FOLDER_LAMPIRAN', 'RuangBK - Lampiran Modul (rahasia)');
   var hasil = pesan.length ? pesan.join('\n') : 'Struktur data sudah lengkap.';
-  try { SpreadsheetApp.getUi().alert('SIMBA BK', hasil, SpreadsheetApp.getUi().ButtonSet.OK); } catch (e) { Logger.log(hasil); }
+  try { SpreadsheetApp.getUi().alert('RuangBK', hasil, SpreadsheetApp.getUi().ButtonSet.OK); } catch (e) { Logger.log(hasil); }
   return hasil;
 }
 
@@ -214,13 +216,13 @@ function folder_(prop, nama) {
 /* ---------- Cadangan ---------- */
 
 function buatCadangan_() {
-  var folder = folder_('FOLDER_CADANGAN', 'SIMBA BK - Cadangan (rahasia)');
-  var nama = 'SIMBA BK Cadangan ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HHmm');
+  var folder = folder_('FOLDER_CADANGAN', 'RuangBK - Cadangan (rahasia)');
+  var nama = 'RuangBK Cadangan ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HHmm');
   var file = DriveApp.getFileById(ss_().getId()).makeCopy(nama, folder);
   PropertiesService.getScriptProperties().setProperty('CADANGAN_TERAKHIR', sekarangIso_());
   var semua = [];
   var it = folder.getFiles();
-  while (it.hasNext()) { var f = it.next(); if (f.getName().indexOf('SIMBA BK Cadangan') === 0) semua.push(f); }
+  while (it.hasNext()) { var f = it.next(); if (f.getName().indexOf('RuangBK Cadangan') === 0) semua.push(f); }
   semua.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
   semua.slice(12).forEach(function (f) { f.setTrashed(true); });
   return { nama: nama, id: file.getId() };

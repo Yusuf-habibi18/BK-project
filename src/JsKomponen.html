@@ -1,6 +1,6 @@
 <script>
 /* =========================================================
- * SIMBA BK — komponen UI yang dipakai ulang.
+ * RuangBK — komponen UI yang dipakai ulang.
  * ========================================================= */
 
 function kepalaHal(judul, deskripsi, aksi) {
@@ -38,12 +38,58 @@ function kosong(pesan, ikon) {
 function tabel(kolom, baris, opsi) {
   opsi = opsi || {};
   if (!baris.length) return kosong(opsi.kosong || 'Belum ada data.', opsi.ikonKosong);
-  return `<div class="tabel-bungkus"><table class="tabel responsif">
-    <thead><tr>${kolom.map(k => `<th>${e(k.label)}</th>`).join('')}</tr></thead>
+  const u = opsi.urutData || {};
+  const kepala = kolom.map((k, i) => {
+    if (!k.label || k.kelas === 'aksi' || k.urut === false) return `<th>${e(k.label)}</th>`;
+    const aktif = u.kol === i;
+    return `<th aria-sort="${aktif ? (u.arah === 'turun' ? 'descending' : 'ascending') : 'none'}"><button type="button" class="urut ${aktif ? 'aktif' : ''}" data-kol="${i}"
+      data-arah="${aktif ? u.arah : ''}" title="Urutkan menurut ${e(k.label)}">${e(k.label)}<span class="panah">${aktif ? (u.arah === 'turun' ? '▼' : '▲') : '↕'}</span></button></th>`;
+  }).join('');
+  return `<div class="tabel-bungkus"><table class="tabel responsif" ${opsi.urutData ? 'data-urut-data' : ''}>
+    <thead><tr>${kepala}</tr></thead>
     <tbody>${baris.map((r, i) => `<tr ${opsi.klik ? `class="klik" data-i="${i}"` : ''}>${kolom.map(k =>
-      `<td data-label="${e(k.label)}" class="${k.utama ? 'utama-sel' : ''} ${k.kelas || ''}">${k.isi(r)}</td>`).join('')}</tr>`).join('')}
+      `<td data-label="${e(k.label)}" class="${k.utama ? 'utama-sel' : ''} ${k.kelas || ''}" ${k.nilai ? `data-nilai="${e(k.nilai(r))}"` : ''}>${k.isi(r)}</td>`).join('')}</tr>`).join('')}
     </tbody></table></div>`;
 }
+
+/** Nilai pengurutan sebuah kolom untuk urut berbasis data (halaman berpaginasi). */
+function nilaiKolom(k, r) {
+  if (k.nilai) return String(k.nilai(r));
+  const d = document.createElement('div');
+  d.innerHTML = k.isi(r);
+  return d.textContent.trim();
+}
+function bandingNilai(a, b) {
+  const angka = x => /^-?[\d.,]+%?$/.test(x) ? parseFloat(x.replace(/\./g, '').replace(',', '.')) : NaN;
+  const na = angka(a), nb = angka(b);
+  if (!isNaN(na) && !isNaN(nb)) return na - nb;
+  return String(a).localeCompare(String(b), 'id', { numeric: true, sensitivity: 'base' });
+}
+/** Urutkan larik baris menurut kolom; dipakai halaman yang memakai paginasi. */
+function urutkanData(baris, kolom, u) {
+  if (u.kol === undefined || u.kol === null) return baris;
+  const k = kolom[u.kol];
+  const kali = u.arah === 'turun' ? -1 : 1;
+  return baris.map(r => ({ r, v: nilaiKolom(k, r) })).sort((x, y) => bandingNilai(x.v, y.v) * kali).map(x => x.r);
+}
+function arahBerikut(u, kol) { return u.kol === kol && u.arah === 'naik' ? 'turun' : 'naik'; }
+
+/* Urut di DOM untuk tabel tanpa paginasi; tabel berpaginasi menerima event "urut". */
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('.tabel th .urut');
+  if (!b) return;
+  const tbl = b.closest('table');
+  const kol = Number(b.getAttribute('data-kol'));
+  if (tbl.hasAttribute('data-urut-data')) { tbl.dispatchEvent(new CustomEvent('urut', { detail: kol, bubbles: true })); return; }
+  const arah = b.getAttribute('data-arah') === 'naik' ? 'turun' : 'naik';
+  $$('th .urut', tbl).forEach(x => { x.classList.remove('aktif'); x.setAttribute('data-arah', ''); $('.panah', x).textContent = '↕'; x.parentElement.setAttribute('aria-sort', 'none'); });
+  b.classList.add('aktif'); b.setAttribute('data-arah', arah); $('.panah', b).textContent = arah === 'naik' ? '▲' : '▼';
+  b.parentElement.setAttribute('aria-sort', arah === 'naik' ? 'ascending' : 'descending');
+  const tbody = tbl.tBodies[0];
+  const nilai = td => td.getAttribute('data-nilai') || td.textContent.trim();
+  Array.from(tbody.rows).sort((r1, r2) => bandingNilai(nilai(r1.cells[kol]), nilai(r2.cells[kol])) * (arah === 'naik' ? 1 : -1))
+    .forEach(r => tbody.appendChild(r));
+});
 
 /** Pasang klik baris tabel → callback(baris). Klik tombol di dalam baris tidak memicu. */
 function pasangKlikBaris(el, baris, cb) {
@@ -59,45 +105,6 @@ function paginasi(total, hal, per) {
   return `<div class="halaman-nav"><span>${(hal - 1) * per + 1}–${Math.min(total, hal * per)} dari ${total}</span>
     <div class="aksi-baris"><button class="tombol sekunder kecil" data-hal="${hal - 1}" ${hal <= 1 ? 'disabled' : ''}>${ik('kiri', 'kecil')} Sebelumnya</button>
     <button class="tombol sekunder kecil" data-hal="${hal + 1}" ${hal >= jml ? 'disabled' : ''}>Berikutnya ${ik('kanan', 'kecil')}</button></div></div>`;
-}
-
-/* ---------- AuroraBackground: pita fluida SVG ---------- */
-function pitaAurora(p) {
-  return `<svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-    <defs>
-      <linearGradient id="${p}-a" x1="0" y1="0" x2="1" y2=".6">
-        <stop offset="0" stop-color="#75C9F4" stop-opacity="0"/><stop offset=".3" stop-color="#75C9F4" stop-opacity=".55"/>
-        <stop offset=".65" stop-color="#367FEA" stop-opacity=".42"/><stop offset="1" stop-color="#A8DCFA" stop-opacity=".35"/></linearGradient>
-      <linearGradient id="${p}-b" x1="0" y1="1" x2="1" y2="0">
-        <stop offset="0" stop-color="#DCEEFF" stop-opacity="0"/><stop offset=".35" stop-color="#DCEEFF" stop-opacity=".85"/>
-        <stop offset=".7" stop-color="#A8DCFA" stop-opacity=".6"/><stop offset="1" stop-color="#75C9F4" stop-opacity=".45"/></linearGradient>
-      <linearGradient id="${p}-c" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#A8DCFA" stop-opacity=".5"/><stop offset=".6" stop-color="#367FEA" stop-opacity=".28"/>
-        <stop offset="1" stop-color="#75C9F4" stop-opacity="0"/></linearGradient>
-      <linearGradient id="${p}-kilau" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-      <filter id="${p}-kabut" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="40"/></filter>
-      <filter id="${p}-lembut"><feGaussianBlur stdDeviation="1.4"/></filter>
-    </defs>
-    <g class="cahaya" filter="url(#${p}-kabut)">
-      <circle cx="980" cy="140" r="190" fill="#75C9F4" opacity=".42"/>
-      <circle cx="220" cy="660" r="210" fill="#DCEEFF" opacity=".9"/>
-      <circle cx="720" cy="560" r="150" fill="#A8DCFA" opacity=".4"/>
-      <circle cx="160" cy="120" r="150" fill="#FFFFFF" opacity=".8"/>
-    </g>
-    <g class="pita-b" filter="url(#${p}-lembut)">
-      <path d="M300 900 C420 700 640 640 820 700 S1120 820 1300 620 L1300 770 C1120 920 900 870 800 830 S480 830 380 970 Z" fill="url(#${p}-b)"/>
-      <path d="M300 900 C420 700 640 640 820 700 S1120 820 1300 620" fill="none" stroke="url(#${p}-kilau)" stroke-width="2.5"/>
-    </g>
-    <g class="pita-a" filter="url(#${p}-lembut)">
-      <path d="M-60 520 C200 380 380 300 600 360 S980 520 1260 250 L1260 390 C1000 610 760 530 600 475 S220 475 -60 650 Z" fill="url(#${p}-a)"/>
-      <path d="M-60 565 C220 435 400 365 610 415 S990 565 1260 320 L1260 352 C1000 585 770 505 605 450 S230 460 -60 606 Z" fill="#fff" opacity=".32"/>
-      <path d="M-60 520 C200 380 380 300 600 360 S980 520 1260 250" fill="none" stroke="url(#${p}-kilau)" stroke-width="3"/>
-    </g>
-    <g class="pita-b">
-      <path d="M480 -60 C620 120 820 180 1000 120 S1200 20 1300 80 L1300 210 C1180 160 1080 270 960 280 S640 250 430 -40 Z" fill="url(#${p}-c)"/>
-    </g>
-  </svg>`;
 }
 
 /**
@@ -194,7 +201,6 @@ function ilustrasiBK() {
 /** Bagian sambutan dengan pita aurora di belakangnya dan ilustrasi BK di kanan. */
 function heroSambutan(o) {
   return `<section class="hero">
-    <div class="pita-hero">${pitaAurora('hero')}</div>
     <div class="isi-hero">
       <span class="peran">${ik('sparkle', 'kecil')} ${e(o.peran)}</span>
       <h1>${e(o.sapa)}</h1>
@@ -352,10 +358,25 @@ function opsiRef(jenis) {
   return [];
 }
 
-/** Validasi bawaan browser sebelum kirim; server tetap memvalidasi ulang. */
+/** Validasi sebelum kirim, dengan pesan di bawah field. Server tetap memvalidasi ulang. */
 function formValid(form) {
-  const terlihat = $$('input, select, textarea', form).filter(el => !el.closest('.sembunyi'));
-  for (const el of terlihat) { if (!el.checkValidity()) { el.reportValidity(); return false; } }
+  $$('.pesan-salah', form).forEach(x => x.remove());
+  $$('.input.salah', form).forEach(x => x.classList.remove('salah'));
+  let pertama = null;
+  $$('input, select, textarea', form).filter(el => !el.closest('.sembunyi') && el.willValidate && el.type !== 'radio').forEach(el => {
+    if (el.checkValidity()) return;
+    el.classList.add('salah');
+    const v = el.validity;
+    const pesan = v.valueMissing ? 'Wajib diisi.' : v.tooLong ? 'Terlalu panjang.' : v.rangeUnderflow || v.rangeOverflow ? 'Di luar batas yang diizinkan.'
+      : v.patternMismatch ? 'Format tidak sesuai' + (el.inputMode === 'numeric' ? ' (hanya angka).' : '.') : (el.validationMessage || 'Isian tidak valid.');
+    const bidang = el.closest('.bidang');
+    if (bidang) bidang.insertAdjacentHTML('beforeend', `<div class="pesan-salah" role="alert">${e(pesan)}</div>`);
+    const hapus = () => { el.classList.remove('salah'); const pp = bidang && $('.pesan-salah', bidang); if (pp) pp.remove(); };
+    el.addEventListener('input', hapus, { once: true });
+    el.addEventListener('change', hapus, { once: true });
+    if (!pertama) pertama = el;
+  });
+  if (pertama) { pertama.focus(); toast('Periksa kembali isian yang ditandai merah.', 'galat'); return false; }
   return true;
 }
 
@@ -423,7 +444,7 @@ function dialogForm(o) {
   const d = bukaDialog({
     judul: o.judul, lebar: o.lebar !== false,
     isi: `${o.pengantar || ''}<form id="form-dialog" novalidate>${formDariDef(o.fields, o.nilai, o.tiga)}${o.tambahan || ''}</form>`,
-    kaki: `<button class="tombol sekunder" data-tutup>Batal</button><button class="tombol" id="simpan-dialog">${ik('check')} ${e(o.tombolSimpan || 'Simpan')}</button>`
+    kaki: `<span class="keterangan-wajib"><b>*</b> wajib diisi</span><button class="tombol sekunder" data-tutup>Batal</button><button class="tombol" id="simpan-dialog">${ik('check')} ${e(o.tombolSimpan || 'Simpan')}</button>`
   });
   const f = $('#form-dialog', d);
   pasangForm(f, o.fields);
@@ -467,7 +488,7 @@ async function hapusEntitas(tab, id, nama, segarkanRef) {
 async function halamanEntitas(el, def) {
   let data = def.muat ? await def.muat() : await api('data.daftar', { tab: def.tab });
   if (def.urut) data.sort(def.urut);
-  const st = { q: '', hal: 1 };
+  const st = { q: '', hal: 1, urut: {} };
   (def.filter || []).forEach(f => { st[f.name] = f.bawaan || ''; });
   el.innerHTML = kepalaHal(def.judul, def.deskripsi, `${def.aksiKepala || ''}<button class="tombol" id="tambah-entitas">${ik('plus')} ${e(def.tombolTambah || 'Tambah')}</button>`) +
     (def.ringkasan ? `<div id="ringkasan-entitas"></div>` : '') +
@@ -488,8 +509,9 @@ async function halamanEntitas(el, def) {
   });
   function gambar() {
     const q = st.q.toLowerCase();
-    const hasil = data.filter(r => (!q || (def.cari ? def.cari(r) : JSON.stringify(r)).toLowerCase().includes(q)) &&
-      (def.filter || []).every(f => !st[f.name] || (f.cocok ? f.cocok(r, st[f.name]) : r[f.name] === st[f.name])));
+    const kolomPenuh = def.kolom.concat([{ label: '', kelas: 'aksi', isi: () => '' }]);
+    const hasil = urutkanData(data.filter(r => (!q || (def.cari ? def.cari(r) : JSON.stringify(r)).toLowerCase().includes(q)) &&
+      (def.filter || []).every(f => !st[f.name] || (f.cocok ? f.cocok(r, st[f.name]) : r[f.name] === st[f.name]))), kolomPenuh, st.urut);
     if (def.ringkasan) $('#ringkasan-entitas').innerHTML = def.ringkasan(hasil, data);
     const maksHal = Math.max(1, Math.ceil(hasil.length / per));
     if (st.hal > maksHal) st.hal = maksHal;
@@ -498,7 +520,9 @@ async function halamanEntitas(el, def) {
     w.innerHTML = tabel(def.kolom.concat([{ label: '', kelas: 'aksi', isi: r => `${def.aksi ? def.aksi(r) : ''}
       <button class="tombol sekunder kecil" data-ubah="${e(r.id)}">${ik('edit', 'kecil')} Ubah</button>
       <button class="tombol hantu kecil ikon-saja" data-hapus="${e(r.id)}" aria-label="Hapus">${ik('trash', 'kecil')}</button>` }]),
-      potong, { klik: !!def.buka, kosong: data.length ? 'Tidak ada data yang cocok.' : (def.kosong || 'Belum ada data.') }) + paginasi(hasil.length, st.hal, per);
+      potong, { klik: !!def.buka, urutData: st.urut, kosong: data.length ? 'Tidak ada data yang cocok.' : (def.kosong || 'Belum ada data.') }) + paginasi(hasil.length, st.hal, per);
+    const tbl = $('table', w);
+    if (tbl) tbl.addEventListener('urut', ev => { st.urut = { kol: ev.detail, arah: arahBerikut(st.urut, ev.detail) }; st.hal = 1; gambar(); });
     if (def.buka) pasangKlikBaris(w, potong, def.buka);
     $$('[data-ubah]', w).forEach(b => b.onclick = () => bukaForm(data.find(r => r.id === b.getAttribute('data-ubah'))));
     $$('[data-hapus]', w).forEach(b => b.onclick = async () => {

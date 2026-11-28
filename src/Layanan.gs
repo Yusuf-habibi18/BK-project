@@ -1,5 +1,5 @@
 /**
- * SIMBA BK (versi lengkap) — Layanan BK:
+ * RuangBK (versi lengkap) — Layanan BK:
  * F-07 riwayat kasus, F-09 asesmen, F-10 jurnal, F-11 lampiran modul klasikal, F-12 bimbingan kelompok,
  * F-13 konseling individual, F-16 tindak lanjut.
  * Catatan konseling (tab CatatanKonseling) hanya keluar lewat catatanBaca_ ke halaman detail/cetak sesi.
@@ -451,7 +451,7 @@ function lampiranUnggah_(ctx, d) {
   if (!/^[A-Za-z0-9+/=]+$/.test(b64)) throw galat_('Berkas tidak valid.');
   var bytes = Utilities.base64Decode(b64);
   if (!bytes.length || bytes.length > MAKS_LAMPIRAN) throw galat_('Ukuran berkas maksimal 5 MB.');
-  var folder = folder_('FOLDER_LAMPIRAN', 'SIMBA BK - Lampiran Modul (rahasia)');
+  var folder = folder_('FOLDER_LAMPIRAN', 'RuangBK - Lampiran Modul (rahasia)');
   var file = folder.createFile(Utilities.newBlob(bytes, TIPE_LAMPIRAN[ext], nama));
   log_('unggah_lampiran', 'ModulKlasikal', file.getId(), nama);
   return { id: file.getId(), nama: nama };

@@ -1,7 +1,7 @@
 <script>
 'use strict';
 /* =========================================================
- * SIMBA BK (versi lengkap) — inti klien: panggilan server, utilitas, kerangka.
+ * RuangBK (versi lengkap) — inti klien: panggilan server, utilitas, kerangka.
  * Satu pengguna (guru BK pemilik); Google yang menolak akun lain.
  * ========================================================= */
 
@@ -76,7 +76,8 @@ const IKON = {
   clipboard: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h6M9 18h3"/>',
   layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
-  flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>'
+  flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'
 };
 function ik(nama, kelas) {
   return `<svg class="ikon ${kelas || ''}" viewBox="0 0 24 24" aria-hidden="true">${IKON[nama] || ''}</svg>`;
@@ -238,7 +239,7 @@ const MENU = [
     { id: 'laporan', label: 'Evaluasi & Laporan', ikon: 'file', warna: 'w-safir' }] }
 ];
 const SEMUA_MENU = MENU.reduce((a, g) => a.concat(g.item), []);
-const INDUK = { 'siswa-profil': 'siswa', 'kasus-detail': 'kasus', 'konseling-detail': 'konseling', 'konseling-form': 'konseling', 'kelompok-detail': 'kelompok' };
+const INDUK = { akun: '', 'siswa-profil': 'siswa', 'kasus-detail': 'kasus', 'konseling-detail': 'konseling', 'konseling-form': 'konseling', 'kelompok-detail': 'kelompok' };
 function inisial(nama) { return String(nama || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join(''); }
 function namaGuruBK() { return (S.ref && S.ref.sekolah.nama_guru_bk) || 'Guru BK'; }
 
@@ -247,7 +248,7 @@ function renderShell() {
   $('#root').innerHTML = `
   <div class="app">
     <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
-      <div class="merek"><div class="logo">BK</div><div><b>SIMBA BK</b><span>${e(ta.nama_sekolah || 'SMK SMTI Padang')}</span></div></div>
+      <div class="merek"><div class="logo">BK</div><div><b>RuangBK</b><span>${e(ta.nama_sekolah || 'SMK SMTI Padang')}</span></div></div>
       <nav class="nav">
         ${MENU.map(g => `<div class="nav-judul">${e(g.grup)}</div>
           ${g.item.map(m => `<a href="#" data-nav="${m.id}"><span class="ikon-bulat ${m.warna}">${ik(m.ikon)}</span><span>${e(m.label)}</span></a>`).join('')}`).join('')}
@@ -262,9 +263,23 @@ function renderShell() {
     <div class="utama">
       <header class="topbar">
         <button class="tombol hantu ikon-saja tombol-menu" id="buka-nav" aria-label="Buka menu">${ik('menu')}</button>
-        <nav class="jejak" aria-label="Jejak halaman"><span>SIMBA BK</span><span class="pemisah">/</span><b id="judul-hal">Dasbor & Analitik</b></nav>
+        <nav class="jejak" aria-label="Jejak halaman"><span>RuangBK</span><span class="pemisah">/</span><b id="judul-hal">Dasbor & Analitik</b></nav>
         ${ta.tahun_ajaran ? `<span class="chip-ta" title="Tahun ajaran aktif">${ik('calendar', 'kecil')} TA ${e(ta.tahun_ajaran)} · ${e(ta.semester)}</span>` : ''}
-        <button class="tombol kecil" id="tombol-rekap">${ik('file', 'kecil')} <span>Rekap & Laporan</span></button>
+        <button class="tombol sekunder kecil" id="tombol-rekap">${ik('file', 'kecil')} <span>Rekap & Laporan</span></button>
+        <div class="lapisan-menu">
+          <button class="tombol-ikon" id="tombol-notif" aria-label="Notifikasi" aria-haspopup="true" aria-expanded="false">${ik('bell')}<span class="titik sembunyi" id="jumlah-notif"></span></button>
+          <div class="panel-menu sembunyi" id="panel-notif" role="dialog" aria-label="Notifikasi"></div>
+        </div>
+        <div class="lapisan-menu">
+          <button class="menu-profil-tombol" id="tombol-profil" aria-haspopup="true" aria-expanded="false"><span class="avatar">${e(inisial(namaGuruBK()))}</span>
+            <span class="nama-profil">${e(namaGuruBK().split(/[ ,]/)[0])}</span></button>
+          <div class="panel-menu sempit sembunyi" id="panel-profil" role="menu">
+            <div class="kepala"><div><b>${e(namaGuruBK())}</b><div class="kecil teks-sek">Guru BK · ${e(S.ref.email)}</div></div></div>
+            <button class="item-menu" data-menu="akun" role="menuitem"><span class="ik">${ik('user', 'kecil')}</span><span><b>Akun saya</b><span class="ket">Nama dan NIP guru BK</span></span></button>
+            <button class="item-menu" data-menu="sekolah" role="menuitem"><span class="ik">${ik('gedung', 'kecil')}</span><span><b>Data sekolah</b><span class="ket">Profil, semester, cadangan</span></span></button>
+            <button class="item-menu" data-menu="keluar" role="menuitem"><span class="ik">${ik('logout', 'kecil')}</span><span><b>Keluar</b></span></button>
+          </div>
+        </div>
       </header>
       <main class="konten" id="konten"></main>
     </div>
@@ -274,6 +289,59 @@ function renderShell() {
   $('#tirai').onclick = tutupNav;
   $('#tombol-rekap').onclick = () => navigasi('laporan');
   $('#tombol-keluar').onclick = keluar;
+  pasangMenuAtas();
+}
+
+/* ---------- NotificationPanel & menu profil ---------- */
+const IKON_NOTIF = { jadwal: 'calendar', tl: 'clock', kasus: 'folder', absen: 'absen' };
+let notifData = null;
+
+function tutupPanel() {
+  $$('.panel-menu').forEach(p => p.classList.add('sembunyi'));
+  $$('#tombol-notif, #tombol-profil').forEach(b => b.setAttribute('aria-expanded', 'false'));
+}
+function bukaPanel(tombol, panel) {
+  const terbuka = !panel.classList.contains('sembunyi');
+  tutupPanel();
+  if (terbuka) return false;
+  panel.classList.remove('sembunyi');
+  tombol.setAttribute('aria-expanded', 'true');
+  return true;
+}
+async function segarkanNotif() {
+  try {
+    notifData = await api('notifikasi');
+    const t = $('#jumlah-notif');
+    if (!t) return;
+    t.textContent = notifData.jumlah > 9 ? '9+' : notifData.jumlah;
+    t.classList.toggle('sembunyi', !notifData.jumlah);
+    $('#tombol-notif').setAttribute('aria-label', `Notifikasi (${notifData.jumlah})`);
+  } catch (_) { /* notifikasi tidak wajib */ }
+}
+function pasangMenuAtas() {
+  const tn = $('#tombol-notif'), pn = $('#panel-notif'), tp = $('#tombol-profil'), pp = $('#panel-profil');
+  tn.onclick = async ev => {
+    ev.stopPropagation();
+    if (!bukaPanel(tn, pn)) return;
+    pn.innerHTML = '<div class="memuat-hal" style="padding:24px 0"><div class="pemutar"></div></div>';
+    await segarkanNotif();
+    const n = notifData || { jumlah: 0, item: [] };
+    pn.innerHTML = `<div class="kepala"><b>Notifikasi</b><span class="kecil teks-sek">${n.jumlah} perlu perhatian</span></div>` +
+      (n.item.length ? n.item.map((x, i) => `<button class="item-menu ${x.penting ? 'penting' : ''}" data-notif="${i}"><span class="ik">${ik(IKON_NOTIF[x.jenis] || 'info', 'kecil')}</span>
+        <span><b>${e(x.judul)}</b><span class="ket">${e(x.ket)}</span></span></button>`).join('')
+        : `<div class="kosong">${ik('check')}<div>Tidak ada yang perlu ditindaklanjuti.</div></div>`);
+    $$('[data-notif]', pn).forEach(b => b.onclick = () => { const x = n.item[Number(b.getAttribute('data-notif'))]; tutupPanel(); navigasi(x.hal, x.param || {}); });
+  };
+  tp.onclick = ev => { ev.stopPropagation(); bukaPanel(tp, pp); };
+  $$('[data-menu]', pp).forEach(b => b.onclick = () => {
+    tutupPanel();
+    const m = b.getAttribute('data-menu');
+    if (m === 'keluar') keluar(); else navigasi(m);
+  });
+  $$('.panel-menu').forEach(p => p.addEventListener('click', ev => ev.stopPropagation()));
+  document.addEventListener('click', tutupPanel);
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') tutupPanel(); });
+  segarkanNotif();
 }
 
 function klikNav(ev) {
@@ -283,7 +351,7 @@ function klikNav(ev) {
   navigasi(a.getAttribute('data-nav'));
 }
 function tutupNav() { document.body.classList.remove('nav-terbuka'); }
-function setJudul(t) { const h = $('#judul-hal'); if (h) h.textContent = t; document.title = t + ' — SIMBA BK'; }
+function setJudul(t) { const h = $('#judul-hal'); if (h) h.textContent = t; document.title = t + ' — RuangBK'; }
 
 async function navigasi(hal, param) {
   S.hal = hal; S.param = param || {};
@@ -312,13 +380,11 @@ function blokGalat(pesan) {
 
 /* ---------- Mulai & keluar ---------- */
 function blokMerek(sekolah) {
-  return `<div class="merek"><div class="logo">BK</div><div><h2>SIMBA BK</h2>
-    <div class="teks-sek kecil">Sistem Informasi Manajemen Bimbingan dan Konseling<br>${e(sekolah || 'SMK SMTI Padang')}</div></div></div>`;
+  return `<div class="merek"><div class="logo">BK</div><div><h2>RuangBK</h2>
+    <div class="teks-sek kecil">Sistem Informasi Bimbingan dan Konseling<br>${e(sekolah || 'SMK SMTI Padang')}</div></div></div>`;
 }
 
 async function mulai() {
-  const aurora = $('#aurora');
-  if (aurora && !aurora.innerHTML) aurora.innerHTML = pitaAurora('bg');
   try {
     await muatRef();
     document.removeEventListener('click', klikNav);

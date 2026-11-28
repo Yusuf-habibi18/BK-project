@@ -1,5 +1,5 @@
 /**
- * Membangun VERSI DEMO SIMBA BK menjadi satu berkas statis: docs/index.html (untuk GitHub Pages).
+ * Membangun VERSI DEMO RuangBK menjadi satu berkas statis: docs/index.html (untuk GitHub Pages).
  * Kode server asli (src/*.gs) dijalankan di browser dengan layanan Google tiruan (dev/demo-mock.js)
  * dan data contoh (dev/seed.js). Data pengunjung tersimpan di localStorage browser mereka sendiri.
  *   node dev/build-demo.js
@@ -23,14 +23,14 @@ const js = berkasJs.map(f => baca(path.join(SRC, f + '.html'))).join('\n');
 const gs = fs.readdirSync(SRC).filter(f => f.endsWith('.gs')).sort()
   .map(f => `// ===== ${f} =====\n` + baca(path.join(SRC, f))).join('\n');
 const server = `<script>
-/* SIMBA BK — mode demo: kode server asli berjalan di browser dengan data contoh. */
+/* RuangBK — mode demo: kode server asli berjalan di browser dengan data contoh. */
 (function () {
 ${baca(path.join(__dirname, 'demo-mock.js'))}
 ${gs}
 ${baca(path.join(__dirname, 'seed.js')).replace(/^if \(typeof module.*$/m, '')}
 function sebagai(email) { demoState.aktif = email; }
 if (!demoMuat()) {
-  demoState.utama = new DemoSpreadsheet('SIMBA BK');
+  demoState.utama = new DemoSpreadsheet('RuangBK');
   isiDataContoh({ api: api, siapkanSimba: siapkanSimba }, sebagai);
   demoSimpan();
 }
@@ -105,7 +105,7 @@ const shim = `<script>
 let html = baca(path.join(SRC, 'Index.html'))
   .replace('<?!= css ?>', () => css)
   .replace('<?!= js ?>', () => js)
-  .replace('<title>SIMBA BK</title>', '<title>SIMBA BK — Demo</title>\n  <meta name="robots" content="noindex">')
+  .replace('<title>RuangBK</title>', '<title>RuangBK — Demo</title>\n  <meta name="robots" content="noindex">')
   .replace('<base target="_top">', () => server + '\n' + shim);
 
 fs.mkdirSync(OUT, { recursive: true });

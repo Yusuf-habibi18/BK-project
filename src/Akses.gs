@@ -1,5 +1,5 @@
 /**
- * SIMBA BK (versi lengkap) — Akses satu pengguna: guru BK pemilik.
+ * RuangBK (versi lengkap) — Akses satu pengguna: guru BK pemilik.
  * Web app di-deploy "Jalankan sebagai: pengguna yang mengakses" + "Akses: hanya saya", jadi Google sendiri
  * menolak akun lain. Sebagai lapisan kedua, setiap panggilan api() memastikan email aktif = email pemilik
  * yang tercatat saat penyiapan.
@@ -16,11 +16,11 @@ function emailPemilik_() {
 /** Wajib dipanggil di awal setiap aksi. Gagal = galat, data tidak dikirim. */
 function pastikanPemilikApp_() {
   var pemilik = emailPemilik_();
-  if (!pemilik) throw galat_('SIMBA BK belum disiapkan. Buka spreadsheet lalu jalankan menu SIMBA BK › Siapkan struktur data.', 'SIAP');
+  if (!pemilik) throw galat_('RuangBK belum disiapkan. Buka spreadsheet lalu jalankan menu RuangBK › Siapkan struktur data.', 'SIAP');
   var aktif = emailAktif_();
   if (!aktif || aktif !== pemilik) {
     log_('akses_ditolak', '', '', 'Akun: ' + (aktif || 'tidak dikenal'));
-    throw galat_('Akun Google ini tidak berhak membuka SIMBA BK.', 'DITOLAK');
+    throw galat_('Akun Google ini tidak berhak membuka RuangBK.', 'DITOLAK');
   }
   return { email: aktif };
 }

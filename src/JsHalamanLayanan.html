@@ -1,6 +1,6 @@
 <script>
 /* =========================================================
- * SIMBA BK (versi lengkap) — Asesmen & Layanan BK:
+ * RuangBK (versi lengkap) — Asesmen & Layanan BK:
  * Asesmen & Analisis, Jurnal & Progres Siswa, Modul BK Klasikal, Bimbingan Kelompok, Konseling Individual.
  * ========================================================= */
 
@@ -480,7 +480,7 @@ HALAMAN.konseling = async el => {
     const q = st.q.toLowerCase();
     const rows = data.filter(x => (!q || (x.siswa + x.kelas + x.kode + x.kasus_kode).toLowerCase().includes(q)) && (!st.status || x.status === st.status) && (!st.bidang || x.bidang === st.bidang));
     $('#daftar-ki').innerHTML = tabel([
-      { label: 'Sesi', utama: true, isi: x => `<b>${e(x.kode)}${lencanaContoh(x)}</b><span>${e(tglPanjang(x.tanggal))} · ${e(x.jam_mulai)}${x.jam_selesai ? '–' + e(x.jam_selesai) : ''}</span>` },
+      { label: 'Sesi', utama: true, nilai: x => x.tanggal + x.jam_mulai, isi: x => `<b>${e(x.kode)}${lencanaContoh(x)}</b><span>${e(tglPanjang(x.tanggal))} · ${e(x.jam_mulai)}${x.jam_selesai ? '–' + e(x.jam_selesai) : ''}</span>` },
       { label: 'Siswa', isi: x => `${e(x.siswa)} <span class="kecil teks-sek">${e(x.kelas)}</span>` },
       { label: 'Kasus', isi: x => e(x.kasus_kode || '—') },
       { label: 'Bidang', isi: x => e(lbl('bidang', x.bidang)) },

@@ -236,7 +236,7 @@ function demoMuat() {
   var raw = null;
   try { raw = JSON.parse(localStorage.getItem(DEMO_KUNCI) || 'null'); } catch (e) { raw = null; }
   if (!raw) return false;
-  demoState.utama = new DemoSpreadsheet('SIMBA BK', raw.id, raw.sheets.map(function (s) { return new DemoSheet(s[0], s[1]); }));
+  demoState.utama = new DemoSpreadsheet('RuangBK', raw.id, raw.sheets.map(function (s) { return new DemoSheet(s[0], s[1]); }));
   demoState.props = raw.props || {};
   demoState.triggers = raw.triggers || [];
   (raw.folders || []).forEach(function (id) { demoBuatFolder('folder', id); });

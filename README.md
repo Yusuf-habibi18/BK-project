@@ -1,8 +1,8 @@
-# SIMBA BK — Sistem Informasi Manajemen Bimbingan dan Konseling (versi lengkap)
+# RuangBK — Sistem Informasi Bimbingan dan Konseling (versi lengkap)
 
 SMK SMTI Padang · Google Apps Script + Google Sheets · biaya operasional Rp0
 
-Dibangun sesuai *Laporan Analisis dan Perancangan Sistem SIMBA BK — Versi Lengkap*: aplikasi untuk **satu guru BK**,
+Dibangun sesuai *Laporan Analisis dan Perancangan Sistem RuangBK — Versi Lengkap*: aplikasi untuk **satu guru BK**,
 **17 menu dalam 4 kelompok** (mengikuti acuan RuangBK), dan **23 tab** Google Sheets.
 
 ## Demo online
@@ -52,10 +52,10 @@ docs/                     ← hasil build demo
 ## Pemasangan (sekali)
 
 1. Masuk ke **akun Google guru BK** (sebaiknya akun sekolah, aktifkan verifikasi 2 langkah). Semua data tinggal di akun ini.
-2. Buat Google Spreadsheet baru bernama `SIMBA BK`. **Jangan bagikan** ke siapa pun.
+2. Buat Google Spreadsheet baru bernama `RuangBK`. **Jangan bagikan** ke siapa pun.
 3. **Ekstensi › Apps Script**: salin semua berkas dari `src/` (nama sama; `.gs` sebagai *Script*, `.html` sebagai *HTML*) dan isi `appsscript.json`
    (*Setelan proyek › Tampilkan file manifes*). Alternatif: `clasp push` dengan `.clasp.json` dari `.clasp.json.contoh`.
-4. Muat ulang spreadsheet → menu **SIMBA BK › Siapkan / perbarui struktur data**. Izinkan akses yang diminta. Fungsi ini membuat 23 tab,
+4. Muat ulang spreadsheet → menu **RuangBK › Siapkan / perbarui struktur data**. Izinkan akses yang diminta. Fungsi ini membuat 23 tab,
    folder Drive (laporan, lampiran modul, cadangan), dan mencatat email Anda sebagai pemilik.
 5. **Terapkan › Deployment baru › Aplikasi web**: *Jalankan sebagai*: **Pengguna yang mengakses aplikasi web**; *Yang memiliki akses*: **Hanya saya**.
 6. Buka URL aplikasi. Saat masih kosong, dasbor menawarkan **Muat Data Contoh Sekolah** (untuk mencoba) atau **Isi Data Sekolah Manual**.

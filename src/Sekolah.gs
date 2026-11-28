@@ -1,5 +1,5 @@
 /**
- * SIMBA BK (versi lengkap) — F-02 Data Sekolah: profil, tahun ajaran & semester aktif, jurusan,
+ * RuangBK (versi lengkap) — F-02 Data Sekolah: profil, tahun ajaran & semester aktif, jurusan,
  * data contoh (muat/hapus), log aktivitas.
  */
 
@@ -56,6 +56,18 @@ function sekolahSimpan_(ctx, d) {
   if (v.batas_alpa && (Number(v.batas_alpa) < 1 || Number(v.batas_alpa) > 30)) throw galat_('Batas alpa 1–30 hari.');
   Object.keys(v).forEach(function (k) { simpanSetelan_(k, v[k]); });
   log_('ubah', 'Sekolah', '', 'Profil sekolah');
+  return true;
+}
+
+/** Profil guru BK dari halaman Akun Saya. */
+function profilGuruSimpan_(ctx, d) {
+  var v = bersihkan_(d, {
+    nama_guru_bk: { label: 'Nama guru BK', wajib: true, maks: 100 },
+    nip_guru_bk: { label: 'NIP guru BK', maks: 30 }
+  });
+  simpanSetelan_('nama_guru_bk', v.nama_guru_bk);
+  simpanSetelan_('nip_guru_bk', v.nip_guru_bk);
+  log_('ubah', 'Sekolah', '', 'Profil guru BK');
   return true;
 }
 

@@ -1,5 +1,5 @@
 /**
- * SIMBA BK (versi lengkap) — F-17 Evaluasi & Laporan: laporan bulanan, semester, tahunan.
+ * RuangBK (versi lengkap) — F-17 Evaluasi & Laporan: laporan bulanan, semester, tahunan.
  * Pratinjau, PDF, dan Excel dibangun dari satu fungsi data (laporanData_) sehingga angkanya selalu sama.
  * Laporan tidak pernah membaca tab CatatanKonseling.
  */
@@ -214,7 +214,7 @@ function laporanSimpanPdf_(ctx, d) {
   var nomor = nomorBaru_();
   var nama = namaBerkas_(data, 'pdf');
   var pdf = Utilities.newBlob(htmlLaporan_(data, nomor), 'text/html', 'laporan.html').getAs('application/pdf').setName(nama);
-  var file = folder_('FOLDER_LAPORAN', 'SIMBA BK - Laporan (rahasia)').createFile(pdf);
+  var file = folder_('FOLDER_LAPORAN', 'RuangBK - Laporan (rahasia)').createFile(pdf);
   var lama = REQ_.contoh;
   REQ_.contoh = false;
   var rec = tambah_('Laporan', { nomor: nomor, jenis: data.jenis, periode_mulai: data.filter.mulai, periode_selesai: data.filter.selesai,
@@ -246,7 +246,7 @@ function laporanExcel_(ctx, d) {
     while (x.length < lebar) x.push('');
     return x;
   });
-  var temp = SpreadsheetApp.create('SIMBA BK ekspor sementara');
+  var temp = SpreadsheetApp.create('RuangBK ekspor sementara');
   try {
     var sh = temp.getSheets()[0];
     sh.setName('Laporan');

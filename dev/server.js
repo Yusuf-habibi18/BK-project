@@ -1,5 +1,5 @@
 /**
- * Server pratinjau lokal SIMBA BK (hanya untuk pengembangan).
+ * Server pratinjau lokal RuangBK (hanya untuk pengembangan).
  * Menjalankan kode server asli dengan layanan Google tiruan dan data contoh.
  *   node dev/server.js            → http://localhost:8787/
  * Parameter: as=<email Google tiruan> (bawaan: guru BK pemilik), hal=<halaman awal>, ukur=1
@@ -85,4 +85,4 @@ http.createServer((req, res) => {
     return;
   }
   res.writeHead(404); res.end();
-}).listen(PORT, () => console.log('SIMBA BK pratinjau: http://localhost:' + PORT + '/'));
+}).listen(PORT, () => console.log('RuangBK pratinjau: http://localhost:' + PORT + '/'));

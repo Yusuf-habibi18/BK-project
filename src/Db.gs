@@ -1,5 +1,5 @@
 /**
- * SIMBA BK (versi lengkap) — Lapisan data: satu Google Spreadsheet, 23 tab.
+ * RuangBK (versi lengkap) — Lapisan data: satu Google Spreadsheet, 23 tab.
  * Baris 1 = nama kolom. Semua nilai disimpan sebagai teks.
  * Setiap baris punya id, dibuat_pada, diubah_pada, dihapus (hapus lunak), dan contoh (TRUE = data contoh).
  * Fungsi berakhiran garis bawah (_) bersifat privat: tidak bisa dipanggil dari browser.
@@ -54,13 +54,13 @@ function ss_() {
   if (REQ_.ss) return REQ_.ss;
   var id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
   REQ_.ss = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
-  if (!REQ_.ss) throw galat_('Spreadsheet SIMBA BK belum terhubung. Buka spreadsheet lalu jalankan menu SIMBA BK › Siapkan struktur data.');
+  if (!REQ_.ss) throw galat_('Spreadsheet RuangBK belum terhubung. Buka spreadsheet lalu jalankan menu RuangBK › Siapkan struktur data.');
   return REQ_.ss;
 }
 
 function lembar_(tab) {
   var sh = ss_().getSheetByName(tab);
-  if (!sh) throw galat_('Tab "' + tab + '" belum ada. Jalankan menu SIMBA BK › Siapkan struktur data.');
+  if (!sh) throw galat_('Tab "' + tab + '" belum ada. Jalankan menu RuangBK › Siapkan struktur data.');
   return sh;
 }
 

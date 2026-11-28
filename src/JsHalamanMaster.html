@@ -1,6 +1,6 @@
 <script>
 /* =========================================================
- * SIMBA BK (versi lengkap) — Data Master & Kehadiran:
+ * RuangBK (versi lengkap) — Data Master & Kehadiran:
  * Data Kelas, Siswa & Biodata, Absensi Siswa, Data Guru, Data Kasus, Jadwal Konseling.
  * ========================================================= */
 
@@ -75,7 +75,7 @@ function formSiswa(s, selesai) {
 
 HALAMAN.siswa = async (el, p) => {
   const data = await api('siswa.daftar');
-  const st = { q: '', kelas: '', status: 'aktif', perlu: p.perlu ? 'ya' : '', hal: 1 };
+  const st = { q: '', kelas: '', status: 'aktif', perlu: p.perlu ? 'ya' : '', hal: 1, urut: {} };
   el.innerHTML = kepalaHal('Siswa & Biodata', 'Biodata siswa per kelas, data orang tua, dan riwayat layanan BK.',
     `<button class="tombol sekunder" id="impor-siswa">${ik('upload')} Impor dari Excel</button>
      <button class="tombol" id="tambah-siswa">${ik('plus')} Tambah siswa</button>`) +
@@ -88,19 +88,22 @@ HALAMAN.siswa = async (el, p) => {
   const per = 25;
   function gambar() {
     const q = st.q.toLowerCase();
-    const hasil = data.filter(s => (!q || (s.nama + ' ' + s.nis + ' ' + s.nisn).toLowerCase().includes(q)) &&
-      (!st.kelas || s.kelas_id === st.kelas) && (!st.status || s.status === st.status) && (!st.perlu || s.perlu.length));
-    const potong = hasil.slice((st.hal - 1) * per, st.hal * per);
-    const w = $('#daftar-siswa');
-    w.innerHTML = tabel([
+    const kolom = [
       { label: 'Siswa', utama: true, isi: s => `<b>${e(s.nama)}${lencanaContoh(s)}</b><span>NIS ${e(s.nis)}${s.nisn ? ' · NISN ' + e(s.nisn) : ''}</span>` },
       { label: 'L/P', isi: s => e(s.jenis_kelamin) },
       { label: 'Kelas', isi: s => e(s.kelas || '—') },
       { label: 'Pendampingan', isi: s => s.perlu.length ? s.perlu.map(a => lencana(a, /Alpa|menurun/.test(a) ? 'merah' : 'kuning')).join(' ') : '<span class="teks-sek">—</span>' },
       { label: 'Status', isi: s => lencanaStatus('status_siswa', s.status) },
       { label: '', kelas: 'aksi', isi: s => `<button class="tombol sekunder kecil" data-profil="${e(s.id)}">Profil</button>` }
-    ], potong, { klik: true, kosong: data.length ? 'Tidak ada siswa yang cocok.' : 'Belum ada data siswa. Tambah satu per satu atau impor dari Excel.', ikonKosong: 'users' }) +
+    ];
+    const hasil = urutkanData(data.filter(s => (!q || (s.nama + ' ' + s.nis + ' ' + s.nisn).toLowerCase().includes(q)) &&
+      (!st.kelas || s.kelas_id === st.kelas) && (!st.status || s.status === st.status) && (!st.perlu || s.perlu.length)), kolom, st.urut);
+    const potong = hasil.slice((st.hal - 1) * per, st.hal * per);
+    const w = $('#daftar-siswa');
+    w.innerHTML = tabel(kolom, potong, { klik: true, urutData: st.urut, kosong: data.length ? 'Tidak ada siswa yang cocok.' : 'Belum ada data siswa. Tambah satu per satu atau impor dari Excel.', ikonKosong: 'users' }) +
       paginasi(hasil.length, st.hal, per);
+    const tbl = $('table', w);
+    if (tbl) tbl.addEventListener('urut', ev => { st.urut = { kol: ev.detail, arah: arahBerikut(st.urut, ev.detail) }; st.hal = 1; gambar(); });
     pasangKlikBaris(w, potong, s => navigasi('siswa-profil', { id: s.id }));
     $$('[data-profil]', w).forEach(b => b.onclick = () => navigasi('siswa-profil', { id: b.getAttribute('data-profil') }));
     $$('[data-hal]', w).forEach(b => b.onclick = () => { st.hal = Number(b.getAttribute('data-hal')); gambar(); });
@@ -352,7 +355,7 @@ HALAMAN.kasus = async (el, p) => {
       (!st.bidang || k.bidang === st.bidang) && (!st.tingkat || k.tingkat === st.tingkat));
     $('#daftar-kasus').innerHTML = tabel([
       { label: 'Kasus', utama: true, isi: k => `<b>${e(k.kode)} · ${e(k.judul)}${lencanaContoh(k)}</b><span>${e(k.siswa)} · ${e(k.kelas)}</span>` },
-      { label: 'Tanggal', isi: k => e(tglPendek(k.tanggal)) },
+      { label: 'Tanggal', nilai: k => k.tanggal, isi: k => e(tglPendek(k.tanggal)) },
       { label: 'Sumber', isi: k => e(lbl('sumber_kasus', k.sumber)) },
       { label: 'Bidang', isi: k => e(lbl('bidang', k.bidang)) },
       { label: 'Tingkat', isi: k => lencanaStatus('tingkat_kasus', k.tingkat) },
@@ -480,7 +483,7 @@ HALAMAN.jadwal = async (el, p) => {
     $('#nav-bulan').innerHTML = '';
     rows.sort((a, b) => (a.tanggal + a.jam_mulai).localeCompare(b.tanggal + b.jam_mulai));
     w.innerHTML = kartu('', tabel([
-      { label: 'Jadwal', utama: true, isi: j => `<b>${e(j.agenda)}${lencanaContoh(j)}</b><span>${e(hariTgl(j.tanggal))} · ${e(j.jam_mulai)}${j.jam_selesai ? '–' + e(j.jam_selesai) : ''}</span>` },
+      { label: 'Jadwal', utama: true, nilai: j => j.tanggal + j.jam_mulai, isi: j => `<b>${e(j.agenda)}${lencanaContoh(j)}</b><span>${e(hariTgl(j.tanggal))} · ${e(j.jam_mulai)}${j.jam_selesai ? '–' + e(j.jam_selesai) : ''}</span>` },
       { label: 'Jenis', isi: j => e(lbl('jenis_jadwal', j.jenis)) },
       { label: 'Sasaran', isi: j => e(sasaranJadwal(j) || '—') },
       { label: 'Tempat', isi: j => e(j.tempat || '—') },

@@ -1,6 +1,6 @@
 <script>
 /* =========================================================
- * SIMBA BK (versi lengkap) — Dasbor & Analitik, Data Sekolah.
+ * RuangBK (versi lengkap) — Dasbor & Analitik, Data Sekolah.
  * ========================================================= */
 
 function salamWaktu() {
@@ -19,56 +19,93 @@ const PINTASAN_HARIAN = [
 /* ==================== DASBOR ==================== */
 HALAMAN.dashboard = async el => {
   const d = await api('dashboard');
-  const s = d.stat, sk = S.ref.sekolah;
+  const s = d.stat, sk = S.ref.sekolah, g = d.grafik;
   const info = [['calendar', hariTgl(hariIni())]];
   if (sk.tahun_ajaran) info.push(['book', `TA ${sk.tahun_ajaran} · Semester ${sk.semester}`]);
   const notif = [
     s.perlu && { ikon: 'alert', teks: s.perlu + ' siswa perlu pendampingan', hal: 'siswa', param: { perlu: true }, penting: true },
     s.jadwalHariIni && { ikon: 'calendar', teks: s.jadwalHariIni + ' jadwal hari ini', hal: 'jadwal' },
-    s.kasusBerat && { ikon: 'folder', teks: s.kasusBerat + ' kasus berat aktif', hal: 'kasus', penting: true },
-    d.grafik.tindakLanjut.terlambat && { ikon: 'clock', teks: d.grafik.tindakLanjut.terlambat + ' tindak lanjut terlambat', hal: 'tindaklanjut', param: { tab: 'terlambat' }, penting: true }
+    s.tlTerlambat && { ikon: 'clock', teks: s.tlTerlambat + ' tindak lanjut terlambat', hal: 'tindaklanjut', param: { tab: 'terlambat' }, penting: true },
+    s.kasusBerat && { ikon: 'folder', teks: s.kasusBerat + ' kasus berat aktif', hal: 'kasus', penting: true }
   ].filter(Boolean);
   const aksi = d.kosong
     ? `<button class="tombol" id="muat-contoh">${ik('database')} Muat Data Contoh Sekolah</button>
        <button class="tombol sekunder" onclick="navigasi('sekolah')">${ik('edit')} Isi Data Sekolah Manual</button>`
-    : `<button class="tombol" onclick="navigasi('absensi')">${ik('absen')} Isi absensi</button>
-       <button class="tombol sekunder" onclick="navigasi('kasus',{baru:true})">${ik('folder')} Catat kasus</button>`;
+    : `<button class="tombol" onclick="navigasi('konseling-form',{})">${ik('plus')} Sesi konseling</button>
+       <button class="tombol sekunder" onclick="navigasi('jurnal',{baru:true})">${ik('book')} Isi jurnal</button>`;
+  const ringkasHari = d.kosong ? 'Data sekolah masih kosong. Muat data contoh untuk mencoba semua menu, atau isi data sekolah Anda sendiri.'
+    : `Hari ini ada ${s.jadwalHariIni} jadwal konseling, ${s.tlTertunda} tindak lanjut tertunda, dan ${s.kasusAktif} kasus aktif.`;
 
-  el.innerHTML = heroSambutan({
-    peran: 'Guru BK', sapa: `${salamWaktu()}, ${namaGuruBK().split(/[ ,]/)[0]}`, info, notif: d.kosong ? null : notif,
-    deskripsi: d.kosong ? 'Data sekolah masih kosong. Muat data contoh untuk mencoba semua menu, atau isi data sekolah Anda sendiri.'
-      : 'Ringkasan pendampingan siswa, kasus, jadwal, dan layanan BK hari ini.',
-    aksi
-  }) +
+  el.innerHTML = heroSambutan({ peran: 'Guru BK', sapa: `${salamWaktu()}, ${namaGuruBK().split(/[ ,]/)[0]}`, info, notif: d.kosong ? null : notif, deskripsi: ringkasHari, aksi }) +
   (d.adaContoh ? `<div class="pemberitahuan kuning">${ik('info')}<div>Data contoh sedang aktif dan ditandai <b>contoh</b>.
     Hapus sekaligus lewat <a onclick="navigasi('sekolah',{tab:'contoh'})">Data Sekolah › Data contoh</a> sebelum memakai data asli.</div></div>` : '') +
   `<div class="stat-grid">
-    ${statCard('Siswa terdaftar', s.siswa, 'users', 'w-cyan', s.perlu + ' perlu pendampingan', s.perlu > 0)}
-    ${statCard('Kasus aktif', s.kasusAktif, 'folder', 'w-merah', s.kasusBerat ? s.kasusBerat + ' tingkat berat' : 'Tidak ada kasus berat', s.kasusBerat > 0)}
-    ${statCard('Jadwal konseling', s.jadwalMendatang, 'calendar', 'w-langit', s.jadwalHariIni + ' jadwal hari ini')}
-    ${statCard('Layanan & jurnal', s.layananBulanIni, 'book', 'w-navy', s.jurnalBulanIni + ' jurnal · ' + fmtDurasi(s.menitJurnal) + ' bulan ini')}
+    ${statCard('Siswa terdaftar', s.siswa, 'users', '', s.perlu + ' perlu pendampingan', s.perlu > 0)}
+    ${statCard('Sesi konseling bulan ini', s.sesiBulanIni, 'chat', '', s.layananBulanIni + ' layanan BK bulan ini')}
+    ${statCard('Tindak lanjut tertunda', s.tlTertunda, 'check', '', s.tlTerlambat ? s.tlTerlambat + ' melewati tenggat' : 'Tidak ada yang terlambat', s.tlTerlambat > 0)}
+    ${statCard('Kasus aktif', s.kasusAktif, 'folder', '', s.kasusBerat ? s.kasusBerat + ' tingkat berat' : 'Tidak ada kasus berat', s.kasusBerat > 0)}
+    ${statCard('Jurnal bulan ini', s.jurnalBulanIni, 'book', '', fmtDurasi(s.menitJurnal) + ' kegiatan')}
   </div>
   ${kartu('Pintasan kerja harian', `<div class="pintasan-grid">${PINTASAN_HARIAN.map((p, i) =>
-    `<button class="pintasan-item" data-pintas="${i}"><span class="ik ${p[3]}">${ik(p[1])}</span><span>${e(p[2])}</span></button>`).join('')}</div>`,
-    { ikon: 'sparkle', kaca: true })}
-  <div class="grid-3b jarak">
-    ${kartu('Sebaran bidang layanan', grafikDonat(d.grafik.sebaranBidang.map(b => ({ label: lbl('bidang', b.bidang), nilai: b.jumlah })), 'layanan'),
-      { ikon: 'chart', kaca: true, aksi: '<span class="kecil teks-sek">6 bulan</span>' })}
-    ${kartu('Volume layanan', grafikGaris(d.grafik.volume.map(v => ({ label: v.label, nilai: v.jumlah })), 'layanan'),
-      { ikon: 'trend', kaca: true, aksi: '<span class="kecil teks-sek">individual + kelompok + klasikal</span>' })}
-    ${kartu('Rasio penyelesaian kasus', rasioKasus(d.grafik.kasus, d.grafik.tindakLanjut), { ikon: 'check', kaca: true })}
+    `<button class="pintasan-item" data-pintas="${i}"><span class="ik">${ik(p[1])}</span><span>${e(p[2])}</span></button>`).join('')}</div>`, { ikon: 'sparkle' })}
+  <div class="grid-2 jarak">
+    ${kartu('Tren sesi konseling', grafikGaris(g.trenKonseling.map(v => ({ label: v.label, nilai: v.jumlah })), 'sesi'),
+      { ikon: 'trend', aksi: '<span class="kecil teks-sek">6 bulan terakhir</span>' })}
+    ${kartu('Kategori layanan', grafikDonat(g.sebaranBidang.map(b => ({ label: lbl('bidang', b.bidang), nilai: b.jumlah })), 'layanan'),
+      { ikon: 'chart', aksi: '<span class="kecil teks-sek">kasus & layanan, 6 bulan</span>' })}
+    ${kartu('Kebutuhan siswa per bidang', g.responden ? grafikMendatar(g.kebutuhan.map(b => ({ label: lbl('bidang', b.bidang), nilai: b.rata })), '%') +
+        `<p class="kecil teks-sek" style="margin:12px 0 0">Rata-rata skor kebutuhan dari ${g.responden} hasil asesmen (0–100). Informasi bimbingan, bukan diagnosis.</p>`
+      : kosong('Belum ada hasil asesmen.', 'clipboard'), { ikon: 'clipboard', aksi: `<a onclick="navigasi('asesmen')">Analisis</a>` })}
+    ${kartu('Status tindak lanjut & kasus', progresTL(g.tindakLanjut) + `<div class="sub-judul">Penyelesaian kasus</div>` + rasioKasus(g.kasus),
+      { ikon: 'check', aksi: `<a onclick="navigasi('tindaklanjut')">Kelola</a>` })}
   </div>
   <div class="grid-2 jarak">
+    ${kartu('Konseling terbaru', d.konselingTerbaru.length ? d.konselingTerbaru.map(x => `<div class="daftar-item"><div class="isi">
+        <a onclick="navigasi('konseling-detail',{id:'${e(x.id)}'})"><b>${e(x.siswa)}</b></a> <span class="kecil teks-sek">${e(x.kelas)}</span>
+        <div class="kecil teks-sek">${e(x.kode)} · ${e(tglPendek(x.tanggal))} · ${e(lbl('bidang', x.bidang))}</div></div>${lencanaStatus('status_konseling', x.status)}</div>`).join('')
+      : kosong('Belum ada sesi konseling.', 'chat'), { ikon: 'chat', aksi: `<a onclick="navigasi('konseling')">Semua sesi</a>` })}
     ${kartu('Jadwal mendatang', d.jadwal.length ? d.jadwal.map(itemJadwal).join('') : kosong('Belum ada jadwal mendatang.', 'calendar'),
       { ikon: 'calendar', aksi: `<a onclick="navigasi('jadwal')">Kalender</a>` })}
-    ${kartu('Siswa perlu pendampingan', d.perluPendampingan.length ? d.perluPendampingan.map(p => `<div class="daftar-item"><div class="isi">
-        <a onclick="navigasi('siswa-profil',{id:'${e(p.id)}'})"><b>${e(p.nama)}</b></a> <span class="kecil teks-sek">${e(p.kelas)}</span>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${p.alasan.map(a => lencana(a, /Alpa|menurun/.test(a) ? 'merah' : 'kuning')).join('')}</div></div></div>`).join('')
-      : kosong('Tidak ada siswa yang perlu pendampingan khusus.', 'users'), { ikon: 'alert', aksi: `<a onclick="navigasi('siswa',{perlu:true})">Lihat semua</a>` })}
-  </div>`;
+    ${kartu('Tindak lanjut tertunda', d.tlTertunda.length ? d.tlTertunda.map(t => `<div class="daftar-item"><div class="isi"><b>${e(t.judul)}</b>
+        <div class="kecil teks-sek">${t.siswa ? e(t.siswa) + ' · ' : ''}Tenggat ${e(tglPendek(t.tenggat))}</div></div>
+        ${t.terlambat ? lencana('Terlambat', 'merah') : lencanaStatus('status_tl', t.status)}</div>`).join('')
+      : kosong('Tidak ada tindak lanjut tertunda.', 'check'), { ikon: 'check', aksi: `<a onclick="navigasi('tindaklanjut')">Semua</a>` })}
+    ${kartu('Jurnal terbaru', d.jurnalTerbaru.length ? d.jurnalTerbaru.map(j => `<div class="daftar-item"><div class="isi"><b>${e(j.judul)}</b>
+        <div class="kecil teks-sek">${e(tglPendek(j.tanggal))} · ${e(j.jam_mulai)}–${e(j.jam_selesai)}</div></div>${lencana(j.kategori, 'polos')}</div>`).join('')
+      : kosong('Belum ada jurnal.', 'book'), { ikon: 'book', aksi: `<a onclick="navigasi('jurnal')">Buka jurnal</a>` })}
+  </div>
+  <div class="jarak">${kartu('Siswa perlu pendampingan', d.perluPendampingan.length ? d.perluPendampingan.map(p => `<div class="daftar-item"><div class="isi">
+      <a onclick="navigasi('siswa-profil',{id:'${e(p.id)}'})"><b>${e(p.nama)}</b></a> <span class="kecil teks-sek">${e(p.kelas)}</span></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${p.alasan.map(a => lencana(a, /Alpa|menurun/.test(a) ? 'merah' : 'kuning')).join('')}</div></div>`).join('')
+    : kosong('Tidak ada siswa yang perlu pendampingan khusus.', 'users'), { ikon: 'alert', aksi: `<a onclick="navigasi('siswa',{perlu:true})">Lihat semua</a>` })}</div>`;
   pasangHeroNotif(el, notif);
   $$('[data-pintas]', el).forEach(b => b.onclick = () => { const p = PINTASAN_HARIAN[Number(b.getAttribute('data-pintas'))]; navigasi(p[0], p[4] || {}); });
   if ($('#muat-contoh')) $('#muat-contoh').onclick = ev => muatContoh(ev.currentTarget);
+};
+
+/* ==================== AKUN SAYA ==================== */
+HALAMAN.akun = async el => {
+  setJudul('Akun Saya');
+  const sk = S.ref.sekolah;
+  el.innerHTML = kepalaHal('Akun Saya', 'Profil guru BK yang tampil di sidebar, laporan, dan tanda tangan dokumen.') + `<div class="grid-2">
+    ${kartu('Profil guru BK', `<form id="form-akun" novalidate>${formDariDef([
+        { name: 'nama_guru_bk', label: 'Nama lengkap & gelar', wajib: true, maks: 100, penuh: true },
+        { name: 'nip_guru_bk', label: 'NIP', maks: 30, penuh: true, bantuan: 'Opsional. Dicetak di bawah tanda tangan laporan.' }], sk)}
+      <div class="aksi-baris" style="margin-top:20px"><span class="keterangan-wajib"><b>*</b> wajib diisi</span>
+        <button class="tombol" id="simpan-akun">${ik('check')} Simpan profil</button></div></form>`, { ikon: 'user' })}
+    ${kartu('Akun Google & keamanan', `<dl class="dl"><dt>Email</dt><dd>${e(S.ref.email)}</dd><dt>Peran</dt><dd>Guru BK (satu-satunya pengguna)</dd>
+        <dt>Akses aplikasi</dt><dd>Hanya akun ini; akun Google lain ditolak.</dd></dl>
+      <div class="pemberitahuan" style="margin:16px 0 0">${ik('shield')}<div>Aktifkan verifikasi 2 langkah di akun Google ini dan jangan bagikan spreadsheet RuangBK kepada siapa pun.</div></div>
+      <div class="aksi-baris" style="margin-top:16px"><button class="tombol sekunder" onclick="navigasi('sekolah',{tab:'cadangan'})">${ik('database')} Cadangan data</button>
+        <button class="tombol sekunder" onclick="keluar()">${ik('logout')} Keluar</button></div>`, { ikon: 'lock' })}</div>`;
+  $('#form-akun').onsubmit = async ev => {
+    ev.preventDefault();
+    if (!formValid(ev.target)) return;
+    try {
+      await denganMuat($('#simpan-akun'), () => api('profil.simpan', dataForm(ev.target)));
+      await muatRef(); renderShell(); toast('Profil guru BK tersimpan.', 'sukses'); navigasi('akun');
+    } catch (err) { galat(err); }
+  };
 };
 
 function pasangHeroNotif(el, notif) {
@@ -86,7 +123,7 @@ function itemJadwal(j) {
 }
 
 /** Rasio penyelesaian kasus + status tindak lanjut (warna status selalu bersama ikon dan label). */
-function rasioKasus(k, tl) {
+function rasioKasus(k) {
   const pct = k.total ? Math.round(k.selesai / k.total * 100) : 0;
   const w = v => (k.total ? v / k.total * 100 : 0);
   return `<div class="progres-kepala"><div><b>${pct}%</b> <span class="teks-sek kecil">kasus selesai</span></div>
@@ -102,7 +139,7 @@ function rasioKasus(k, tl) {
       <div><span style="color:#B07A1C">${ik('info')}</span><span><b>${k.baru}</b><span>Baru</span></span></div>
       <div><span style="color:#64748B">${ik('send')}</span><span><b>${k.dirujuk}</b><span>Dirujuk</span></span></div>
     </div>
-    <p class="kecil teks-sek" style="margin:12px 0 0">Tindak lanjut: ${tl.selesai} selesai, ${tl.proses} proses, ${tl.belum} belum${tl.terlambat ? `, <b style="color:var(--danger)">${tl.terlambat} terlambat</b>` : ''}.</p>`;
+    `;
 }
 
 async function muatContoh(tombol) {
@@ -142,7 +179,7 @@ HALAMAN.sekolah = async (el, p) => {
     profil() {
       isi.innerHTML = kartu('Profil sekolah & semester aktif', `<form id="form-sekolah" novalidate>${formDariDef(fieldsProfil, d.profil)}
         <button class="tombol" style="margin-top:18px" id="simpan-sekolah">${ik('check')} Simpan data sekolah</button></form>
-        <p class="kecil teks-sek" style="margin-top:12px">Akun guru BK: <b>${e(d.email)}</b>. Hanya akun ini yang dapat membuka SIMBA BK.</p>`, { ikon: 'gedung' });
+        <p class="kecil teks-sek" style="margin-top:12px">Akun guru BK: <b>${e(d.email)}</b>. Hanya akun ini yang dapat membuka RuangBK.</p>`, { ikon: 'gedung' });
       $('#form-sekolah').onsubmit = async ev => {
         ev.preventDefault();
         if (!formValid(ev.target)) return;
@@ -161,7 +198,7 @@ HALAMAN.sekolah = async (el, p) => {
     },
     contoh() {
       isi.innerHTML = kartu('Data contoh sekolah', `<p>Data contoh mengisi semua menu (siswa, absensi, kasus, jadwal, konseling, asesmen, jurnal, program, dan lainnya)
-        agar SIMBA BK bisa dicoba. Setiap baris contoh ditandai <b>contoh</b> dan bisa dihapus sekaligus tanpa menyentuh data asli.</p>
+        agar RuangBK bisa dicoba. Setiap baris contoh ditandai <b>contoh</b> dan bisa dihapus sekaligus tanpa menyentuh data asli.</p>
         <dl class="dl" style="margin:12px 0"><dt>Status</dt><dd>${d.adaContoh ? lencana('Data contoh aktif', 'kuning') : lencana('Tidak ada data contoh', 'hijau')}</dd>
         <dt>Data saat ini</dt><dd>${d.statistik.siswa} siswa · ${d.statistik.kelas} kelas · ${d.statistik.guru} guru</dd></dl>
         <div class="aksi-baris">${d.adaContoh ? `<button class="tombol bahaya" id="hapus-contoh">${ik('trash')} Hapus semua data contoh</button>`
@@ -187,7 +224,7 @@ HALAMAN.sekolah = async (el, p) => {
       if ($('#cadang-jadwal')) $('#cadang-jadwal').onclick = async ev => { try { await denganMuat(ev.currentTarget, () => api('cadangan.jadwal')); toast('Cadangan mingguan aktif.', 'sukses'); segarkan('cadangan'); } catch (err) { galat(err); } };
       $('#arsip-absensi').onclick = async ev => {
         const sebelum = $('#f-sebelum').value;
-        if (!await konfirmasi('Arsipkan absensi', `Absensi sebelum ${tglPanjang(sebelum)} dipindahkan ke spreadsheet arsip dan dihapus dari SIMBA BK. Lanjutkan?`, { tombol: 'Arsipkan' })) return;
+        if (!await konfirmasi('Arsipkan absensi', `Absensi sebelum ${tglPanjang(sebelum)} dipindahkan ke spreadsheet arsip dan dihapus dari RuangBK. Lanjutkan?`, { tombol: 'Arsipkan' })) return;
         try { const r = await denganMuat(ev.currentTarget, () => api('absensi.arsip', { sebelum })); toast(r.diarsipkan + ' baris absensi diarsipkan.', 'sukses'); } catch (err) { galat(err); }
       };
     },

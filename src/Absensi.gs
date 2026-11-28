@@ -1,5 +1,5 @@
 /**
- * SIMBA BK (versi lengkap) — F-05 Absensi Siswa: kehadiran harian per kelas (H/S/I/A).
+ * RuangBK (versi lengkap) — F-05 Absensi Siswa: kehadiran harian per kelas (H/S/I/A).
  */
 
 function absensiKelas_(ctx, d) {
@@ -95,7 +95,7 @@ function absensiArsip_(ctx, d) {
   var akan = aktif_('Absensi').filter(function (a) { return a.tanggal < sebelum; });
   if (!akan.length) throw galat_('Tidak ada data absensi sebelum ' + formatTanggalId_(sebelum) + '.');
   var head = kolom_('Absensi');
-  var arsip = SpreadsheetApp.create('SIMBA BK Arsip Absensi sebelum ' + sebelum);
+  var arsip = SpreadsheetApp.create('RuangBK Arsip Absensi sebelum ' + sebelum);
   var sh = arsip.getSheets()[0];
   var kelasPeta = petaId_('Kelas'), siswaPeta = petaId_('Siswa');
   var judul = head.concat(['nama_siswa', 'nis', 'nama_kelas']);
@@ -105,7 +105,7 @@ function absensiArsip_(ctx, d) {
   });
   sh.getRange(1, 1, 1, judul.length).setValues([judul]);
   sh.getRange(2, 1, isi.length, judul.length).setNumberFormat('@').setValues(isi);
-  var folder = folder_('FOLDER_CADANGAN', 'SIMBA BK - Cadangan (rahasia)');
+  var folder = folder_('FOLDER_CADANGAN', 'RuangBK - Cadangan (rahasia)');
   var file = DriveApp.getFileById(arsip.getId());
   file.makeCopy(file.getName(), folder);
   file.setTrashed(true);

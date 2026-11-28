@@ -1,5 +1,5 @@
 /**
- * SIMBA BK (versi lengkap) — F-04 Siswa & Biodata.
+ * RuangBK (versi lengkap) — F-04 Siswa & Biodata.
  */
 
 function aturanSiswa_() {

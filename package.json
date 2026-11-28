@@ -2,7 +2,7 @@
   "name": "simba-bk",
   "version": "1.0.0",
   "private": true,
-  "description": "SIMBA BK — Sistem Informasi Manajemen Bimbingan dan Konseling SMK SMTI Padang (Google Apps Script)",
+  "description": "RuangBK — Sistem Informasi Bimbingan dan Konseling SMK SMTI Padang (Google Apps Script)",
   "scripts": {
     "test": "node dev/test.js",
     "dev": "node dev/server.js",

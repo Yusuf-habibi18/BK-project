@@ -1,5 +1,5 @@
 /**
- * Data contoh SIMBA BK (versi lengkap) — untuk pratinjau lokal dan demo online.
+ * Data contoh RuangBK (versi lengkap) — untuk pratinjau lokal dan demo online.
  * Memakai fitur "Muat Data Contoh Sekolah" milik aplikasi sendiri, jadi semua baris bertanda contoh
  * dan bisa dihapus sekaligus dari menu Data Sekolah.
  */
