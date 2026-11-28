@@ -32,32 +32,39 @@ HALAMAN.dashboard = async el => {
     : `Hari ini ada ${s.jadwalHariIni} jadwal konseling, ${s.tlTertunda} tindak lanjut tertunda, dan ${s.kasusAktif} kasus aktif.`;
 
   const pctTL = s.tlTotal ? Math.round(s.tlSelesai / s.tlTotal * 100) : 0;
-  el.innerHTML = heroSambutan({ peran: 'Guru BK', sapa: 'Hello Buk Guru, siap menangani kasus hari ini?', info, notif: d.kosong ? null : notif, deskripsi: ringkasHari, aksi }) +
+  const jamMuat = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  // Indikator jujur: halaman berhasil memuat data dari server, waktu muat, dan akses khusus pemilik.
+  const status = [
+    `<span title="Server aplikasi merespons"><i class="titik-hidup"></i>System online</span>`,
+    `<span title="Data dibaca langsung dari spreadsheet saat halaman dibuka">${ik('database')}Live data <small>${e(jamMuat)}</small></span>`,
+    `<span title="Hanya akun Google guru BK yang dapat membuka aplikasi">${ik('lock')}Secure access</span>`];
+  el.classList.add('hal-dasbor');
+  el.innerHTML = heroSambutan({ peran: 'Guru BK', status, sapa: 'Hello Buk Guru, siap menangani kasus hari ini?', info, notif: d.kosong ? null : notif, deskripsi: ringkasHari, aksi }) +
   (d.adaContoh ? `<div class="pemberitahuan kuning">${ik('info')}<div>Data contoh sedang aktif dan ditandai <b>contoh</b>.
     Hapus sekaligus lewat <a onclick="navigasi('sekolah',{tab:'contoh'})">Data Sekolah › Data contoh</a> sebelum memakai data asli.</div></div>` : '') +
   `<div class="stat-grid">
     ${statCard('Siswa terdaftar', s.siswa, 'users', '', s.perlu ? s.perlu + ' perlu pendampingan' : 'Tidak ada yang perlu pendampingan', s.perlu > 0,
-      { varian: 'navy', persen: s.siswa ? Math.round((s.siswa - s.perlu) / s.siswa * 100) : 0 })}
+      { varian: 'sorot', persen: s.siswa ? Math.round((s.siswa - s.perlu) / s.siswa * 100) : 0 })}
     ${statCard('Sesi konseling', s.sesiBulanIni, 'chat', '', 'bulan ini · ' + s.layananBulanIni + ' layanan BK', false,
-      { varian: 'biru', tren: g.trenKonseling.map(v => v.jumlah) })}
+      { varian: 'putih', tren: g.trenKonseling.map(v => v.jumlah) })}
     ${statCard('Tindak lanjut', s.tlTertunda, 'check', '', s.tlTerlambat ? 'tertunda · ' + s.tlTerlambat + ' lewat tenggat' : 'tertunda · ' + pctTL + '% selesai', s.tlTerlambat > 0,
-      { varian: 'kuning', persen: pctTL })}
+      { varian: 'putih', persen: pctTL })}
     ${statCard('Kasus baru', s.kasusBaru, 'folder', '', s.kasusBaruBulanIni + ' masuk bulan ini · ' + s.kasusAktif + ' aktif', false,
-      { varian: 'cyan', tren: g.trenKasus.map(v => v.jumlah) })}
+      { varian: 'putih', tren: g.trenKasus.map(v => v.jumlah) })}
     ${statCard('Jurnal kegiatan', s.jurnalBulanIni, 'book', '', 'bulan ini · ' + fmtDurasi(s.menitJurnal), false,
-      { varian: 'teal', tren: g.trenJurnal.map(v => v.jumlah) })}
+      { varian: 'putih', tren: g.trenJurnal.map(v => v.jumlah) })}
   </div>
   ${kartu('Pintasan kerja harian', `<div class="strip-pintasan">${PINTASAN_HARIAN.map((p, i) =>
     `<button class="pintasan-item" data-pintas="${i}"><span class="ik">${ik(p[1])}</span><span>${e(p[2])}</span></button>`).join('')}</div>`, { ikon: 'sparkle' })}
   <div class="grid-dasbor jarak">
     ${kartu('Tren sesi konseling', grafikGaris(g.trenKonseling.map(v => ({ label: v.label, nilai: v.jumlah })), 'sesi'),
-      { ikon: 'trend', kelas: 'tinggi-penuh', aksi: '<span class="kecil teks-sek">6 bulan terakhir</span>' })}
+      { ikon: 'trend', kelas: 'tinggi-penuh', aksi: '<span class="label-teknis">6 bulan</span>' })}
     ${kartu('Jadwal mendatang', d.jadwal.length ? d.jadwal.map(itemJadwal).join('') : kosong('Belum ada jadwal mendatang.', 'calendar'),
       { ikon: 'calendar', kelas: 'jadwal-lini', aksi: `<a onclick="navigasi('jadwal')">Kalender</a>` })}
   </div>
   <div class="grid-analitik jarak">
     ${kartu('Kategori layanan', grafikDonat(g.sebaranBidang.map(b => ({ label: lbl('bidang', b.bidang), nilai: b.jumlah })), 'layanan'),
-      { ikon: 'chart', aksi: '<span class="kecil teks-sek">6 bulan</span>' })}
+      { ikon: 'chart', aksi: '<span class="label-teknis">6 bulan</span>' })}
     ${kartu('Kebutuhan siswa per bidang', g.responden ? grafikMendatar(g.kebutuhan.map(b => ({ label: lbl('bidang', b.bidang), nilai: b.rata })), '%') +
         `<p class="kecil teks-sek" style="margin:12px 0 0">Rata-rata skor kebutuhan dari ${g.responden} hasil asesmen (0–100). Informasi bimbingan, bukan diagnosis.</p>`
       : kosong('Belum ada hasil asesmen.', 'clipboard'), { ikon: 'clipboard', aksi: `<a onclick="navigasi('asesmen')">Analisis</a>` })}

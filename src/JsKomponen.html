@@ -238,15 +238,18 @@ function ilustrasiBK() {
 function heroSambutan(o) {
   return `<section class="hero">
     <div class="hero-hias" aria-hidden="true"><svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">
-      <circle cx="430" cy="210" r="170" fill="none" stroke="#FFFFFF" stroke-opacity=".7" stroke-width="1.5"/>
-      <circle cx="430" cy="210" r="120" fill="#FFFFFF" fill-opacity=".35"/>
-      <circle cx="430" cy="210" r="225" fill="none" stroke="#3678E8" stroke-opacity=".08" stroke-width="1.5" stroke-dasharray="4 8"/>
-      <rect x="560" y="40" width="54" height="54" rx="16" fill="#65C8E8" fill-opacity=".22" transform="rotate(18 587 67)"/>
-      <circle cx="250" cy="360" r="26" fill="#42B9A4" fill-opacity=".14"/>
-      <circle cx="300" cy="70" r="7" fill="#3678E8" fill-opacity=".25"/>
-      <circle cx="590" cy="330" r="10" fill="#3678E8" fill-opacity=".18"/></svg></div>
+      <circle cx="430" cy="210" r="170" fill="none" stroke="#FFFFFF" stroke-opacity=".8" stroke-width="1.5"/>
+      <circle cx="430" cy="210" r="120" fill="#FFFFFF" fill-opacity=".4"/>
+      <circle cx="430" cy="210" r="225" fill="none" stroke="#4D9BFF" stroke-opacity=".16" stroke-width="1.2" stroke-dasharray="3 7"/>
+      <path class="jejak-sirkuit" d="M600 60 H540 L515 85 H470"/><circle class="simpul-sirkuit" cx="470" cy="85" r="3.5"/>
+      <path class="jejak-sirkuit" d="M600 330 H560 L530 300 H500"/><circle class="simpul-sirkuit" cx="500" cy="300" r="3.5"/>
+      <path class="jejak-sirkuit" d="M250 0 V30 L275 55 H330"/><circle class="simpul-sirkuit" cx="330" cy="55" r="3.5"/>
+      <path class="jejak-sirkuit" d="M230 400 V372 L255 347 H300"/><circle class="simpul-sirkuit" cx="300" cy="347" r="3.5"/>
+      <circle class="simpul-nyala" cx="430" cy="40" r="4"/>
+      <circle class="simpul-nyala" cx="261" cy="241" r="3" style="animation-delay:-1.5s"/>
+      <rect x="560" y="140" width="40" height="40" rx="10" fill="#65C8E8" fill-opacity=".16" transform="rotate(18 580 160)"/></svg></div>
     <div class="isi-hero">
-      <span class="peran">${ik('sparkle', 'kecil')} ${e(o.peran)}</span>
+      <div class="status-sistem"><span class="peran">${ik('sparkle', 'kecil')} ${e(o.peran)}</span>${(o.status || []).map(x => x).join('')}</div>
       <h1>${e(o.sapa)}</h1>
       <p>${e(o.deskripsi)}</p>
       <div class="info-baris">${o.info.map(i => `<span>${ik(i[0], 'kecil')} ${e(i[1])}</span>`).join('')}</div>
